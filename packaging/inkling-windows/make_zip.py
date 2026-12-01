@@ -27,7 +27,7 @@ NOTICES = {
 def package(args):
     files = {"chat.cmd": HERE/"chat.cmd", "bench.cmd": HERE/"bench.cmd", "tools/launch.ps1": HERE/"launch.ps1",
              "tools/messages.json": HERE/"messages.json",
-             "README.md": HERE/"README.md", "licenses/llama.cpp.txt": ROOT/"LICENSE",
+             "README.md": HERE/"README.md", "RELEASE-NOTES.md": HERE/"RELEASE-NOTES.md", "licenses/llama.cpp.txt": ROOT/"LICENSE",
              "licenses/jsonhpp.txt": ROOT/"licenses/LICENSE-jsonhpp",
              "licenses/LLVM-OpenMP.txt": args.official/"LICENSE-LLVM-OpenMP"}
     for language in ("ja", "zh-Hans", "zh-Hant"):

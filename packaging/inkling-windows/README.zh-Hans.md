@@ -1,5 +1,17 @@
 # 在 Windows 和 RX 7900 XTX 上运行 Inkling 2 Mini
 
+**[Download v0.2.2 / v0.2.2 ダウンロード](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2)** · Windows gfx1100
+
+## v0.2.2: optional DFlash 2, scored generation check
+
+Tested on **AMD Radeon RX 7900 XTX, Windows 11**, using Inkling-2-Mini-UD-Q4_K_M and the Q8_0 DFlash 2 draft. Python and Japanese scored tasks: **12 cases x 2 repetitions per mode**, with 512/4096 input-token budgets (actual inputs 469–506 / 4059–4094 tokens), Batch 1, greedy decoding, a **512-token output limit**, and natural EOS. Context 5120, prefill batch/ubatch 512, F16 KV, Flash Attention on, normal clocks; DFlash draft maximum 7. Both modes passed **24/24** generations.
+
+**Median speed of passing generations: normal decode 50.97 tok/s → DFlash 2 164.76 tok/s.** This is decode throughput on these scored tasks, not prefill, loading time, or a general speed guarantee. Generated answers were 58–294 tokens long. Complete background paragraphs and the final task were preserved. The GGUF chat template used numeric reasoning_effort=0 and an explicit assistant text-response header. Failed or length-limited outputs are excluded from speed statistics but retained in pass-rate denominators. Two alternating execution blocks were used.
+
+All 24 paired outputs had identical generated token IDs in this check. **Enabling DFlash 2 can produce output that differs in part from normal decode.** Divergence has already been observed on long inputs. This small scored check does not remove that known issue. Disable it with `--spec-type none` and remove all `--spec-draft-*` arguments. `chat.cmd` continues to default to normal decode.
+
+Earlier approximately 174 tok/s figures from repetitive/unscored raw prompts are historical diagnostics, not release performance evidence. The previous v0.2.1 measurements below, where present, are separate historical benchmarks and do not describe this DFlash 2 check. No experimental divergence-alignment or residual-mix patch is included.
+
 [English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
 
 **[v0.2.1](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.1)** · 适用于 Windows x64 和 Radeon RX 7900 XTX。长文本输入的 WMMA Attention 默认关闭。
@@ -25,7 +37,7 @@ $env:INKLING_ATTN_WMMA = '1'
 
 ## 用 ZIP 启动聊天和测速
 
-1. 从 [Windows 正式版 v0.2.1](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.1)下载 `inkling-rdna3-windows-gfx1100.zip`，在文件资源管理器中选择“全部解压缩”，然后打开解压后的文件夹。
+1. 从 [Windows 正式版 v0.2.2](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2)下载 `inkling-rdna3-windows-gfx1100.zip`，在文件资源管理器中选择“全部解压缩”，然后打开解压后的文件夹。
 2. 准备 [ggml-org IQ4_NL](https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF) 或 [Unsloth Mainline_Support UD-Q4_K_M](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/tree/main/Mainline_Support) 的文本模型。使用 Unsloth 版时，请选择 `Mainline_Support` 文件夹中的文件，并将扩展名从 `.gguf_file` 改为 `.gguf`。模型可以放在原来的位置。
 3. 将 GGUF 拖到 **chat.cmd** 上。加载完成后，默认浏览器会打开本地聊天页面，上下文长度为 4,096 个 token。聊天期间请保持控制台窗口打开。结束时，在该窗口按 Ctrl+C 停止服务器。
 4. 测速前，请先关闭占用显存的其他推理任务，再将同一个 GGUF 拖到 **bench.cmd** 上。窗口会显示显卡名称和 **tg768 生成速度（tok/s）**。预热后，从上下文深度 0 开始，计时生成 768 个 token，共测一次。结果不含模型加载时间。自动运行时可设置 `INKLING_NO_PAUSE=1` 跳过按键等待。

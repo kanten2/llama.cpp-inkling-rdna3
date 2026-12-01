@@ -79,8 +79,18 @@ llama_model_inkling2_loop::graph::graph(const llm_graph_params & params) : llama
     const int end   = m.core_end;
 
     auto * cur = build_inputs();
+    int visit = 0;
+    auto capture_input = [&] {
+        // Inkling DFlash2 indexes execution visits, which differ from KV slots.
+        if (size_t(visit) < cparams.embeddings_layer_inp.size() && cparams.embeddings_layer_inp[visit]) {
+            res->t_layer_inp[visit] = cur;
+            ggml_build_forward_expand(gf, cur);
+        }
+        ++visit;
+    };
     std::vector<ggml_tensor *> blocks;
     for (int il = 0; il < start; ++il) {
+        capture_input();
         cur = build_layer(il, il, cur, blocks);
     }
 
@@ -99,6 +109,7 @@ llama_model_inkling2_loop::graph::graph(const llm_graph_params & params) : llama
         }
         for (int ip = start; ip < end; ++ip) {
             const int il = pass == 0 ? ip : m.n_phys + (pass - 1)*(end - start) + (ip - start);
+            capture_input();
             if (pass == 0) {
                 cur = build_layer(il, ip, cur, blocks);
                 continue;
@@ -109,6 +120,7 @@ llama_model_inkling2_loop::graph::graph(const llm_graph_params & params) : llama
     }
 
     for (int il = end; il < m.n_phys; ++il) {
+        capture_input();
         cur = build_layer(il, il, cur, blocks);
     }
     build_output(cur, blocks);

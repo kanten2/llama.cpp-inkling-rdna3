@@ -1,6 +1,26 @@
 # Windows ROCmで使う Inkling 2 Mini
 
+**[Download v0.2.2 / v0.2.2 ダウンロード](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2)** · Windows gfx1100
+
+## v0.2.2：選択式DFlash 2と採点付き生成の確認
+
+測定環境：**AMD Radeon RX 7900 XTX、Windows 11**。Inkling-2-Mini-UD-Q4_K_M、Q8_0のDFlash 2ドラフトを使用。課題は**Python・日本語の採点課題12件×2回（各方式）**。入力予算512／4,096トークン（実入力469～506／4,059～4,094）、Batch 1、greedy、**出力上限512トークン**、EOSで自然終了。コンテキスト5120、prefill batch／ubatch 512、F16 KV、Flash Attention有効、通常クロック、ドラフト最大幅7。合格率は両方式とも **24/24**。
+
+**合格した生成の速度中央値：通常デコード 50.97 tok/s → DFlash 2 164.76 tok/s**。
+
+この課題でのデコード速度であり、prefill・読み込み時間や一般的な速度向上の保証ではありません。生成長は58～294トークン。背景段落・最終指示を途中で切らず、GGUFのチャットテンプレートに数値のreasoning_effort=0と回答用ヘッダーを明示しました。誤答・出力上限での打ち切りは速度集計から除外し、合格率の分母には残します。実行順を交互にした2ブロックで測定しました。
+
+今回の24組は生成IDが全一致しましたが、長い入力では分岐を確認済みです。**DFlash 2を有効にすると、通常デコードと出力が一部異なる場合があります。** 完全に同じ出力が必要な場合は、サーバーを停止し、`--spec-type none`を指定して`--spec-draft-*`を外して再起動してください。`chat.cmd`の既定は通常デコードのままです。
+
+以前の約174 tok/s等は「繰り返し出力での測定値／未採点の診断値」として保存し、このリリースの速度の根拠には使いません。以下に残るv0.2.1の測定値は別条件の過去記録です。分岐対処・残差混合の実験パッチは含めません。
+
+> **性能根拠の撤回（2026/12/01）：** 生の日本語／Python 512・4,096入力で測った過去のDFlash 2速度（約174 tok/s等）は、反復出力または未採点出力での診断記録です。有用な回答の速度を示す根拠やリリース用の比較図には使用しません。正解判定後に速度を集計するベンチマークへ置き換えます。保存入力によるカーネル単体の測定とは区別します。
+
 [English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
+
+ソースビルドのDFlash 2対応候補では、DFlash 2のオン・オフを選択できます。DFlash 2を有効にすると、計算順序の違いにより、通常デコードと出力が一部異なる場合があります。完全に同じ出力が必要な場合はDFlash 2を無効にしてください。
+無効化にはサーバーを終了し、`--spec-type none` を指定して `--spec-draft-*` の引数を外して再起動します。
+[起動コマンドと無効化の手順](packaging/inkling-windows/README.ja.md#ソースビルドでdflash-2を試す) · [既知の問題](packaging/inkling-windows/RELEASE-NOTES.md)。この候補は既存の公開済みv0.2.1とは別で、分岐対処の実験パッチを含みません。
 
 **[v0.2.1](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.1)** · Windows x64・Radeon RX 7900 XTX向け。長文入力用のWMMA Attentionを同梱し、初期設定はOFFです。
 

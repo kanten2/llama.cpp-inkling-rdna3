@@ -1,5 +1,21 @@
 # Windows・RX 7900 XTX で使う Inkling 2 Mini
 
+**[Download v0.2.2 / v0.2.2 ダウンロード](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2)** · Windows gfx1100
+
+## v0.2.2：選択式DFlash 2と採点付き生成の確認
+
+測定環境：**AMD Radeon RX 7900 XTX、Windows 11**。Inkling-2-Mini-UD-Q4_K_M、Q8_0のDFlash 2ドラフトを使用。課題は**Python・日本語の採点課題12件×2回（各方式）**。入力予算512／4,096トークン（実入力469～506／4,059～4,094）、Batch 1、greedy、**出力上限512トークン**、EOSで自然終了。コンテキスト5120、prefill batch／ubatch 512、F16 KV、Flash Attention有効、通常クロック、ドラフト最大幅7。合格率は両方式とも **24/24**。
+
+**合格した生成の速度中央値：通常デコード 50.97 tok/s → DFlash 2 164.76 tok/s**。
+
+この課題でのデコード速度であり、prefill・読み込み時間や一般的な速度向上の保証ではありません。生成長は58～294トークン。背景段落・最終指示を途中で切らず、GGUFのチャットテンプレートに数値のreasoning_effort=0と回答用ヘッダーを明示しました。誤答・出力上限での打ち切りは速度集計から除外し、合格率の分母には残します。実行順を交互にした2ブロックで測定しました。
+
+今回の24組は生成IDが全一致しましたが、長い入力では分岐を確認済みです。**DFlash 2を有効にすると、通常デコードと出力が一部異なる場合があります。** 完全に同じ出力が必要な場合は、サーバーを停止し、`--spec-type none`を指定して`--spec-draft-*`を外して再起動してください。`chat.cmd`の既定は通常デコードのままです。
+
+以前の約174 tok/s等は「繰り返し出力での測定値／未採点の診断値」として保存し、このリリースの速度の根拠には使いません。以下に残るv0.2.1の測定値は別条件の過去記録です。分岐対処・残差混合の実験パッチは含めません。
+
+> **性能根拠の撤回（2026/12/01）：** 生の日本語／Python 512・4,096入力で測った過去のDFlash 2速度（約174 tok/s等）は、反復出力または未採点出力での診断記録です。有用な回答の速度を示す根拠やリリース用の比較図には使用しません。正解判定後に速度を集計するベンチマークへ置き換えます。保存入力によるカーネル単体の測定とは区別します。
+
 [English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
 
 **[v0.2.1](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.1)** · Windows x64・Radeon RX 7900 XTX向け。長文入力用のWMMA Attentionを同梱し、初期設定はOFFです。
@@ -25,7 +41,7 @@ $env:INKLING_ATTN_WMMA = '1'
 
 ## ZIPでチャットと速度測定を始める
 
-1. [Windows 正式版 v0.2.1](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.1)の `inkling-rdna3-windows-gfx1100.zip` をダウンロードし、エクスプローラーで「すべて展開」を選びます。
+1. [Windows 正式版 v0.2.2](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2)の `inkling-rdna3-windows-gfx1100.zip` をダウンロードし、エクスプローラーで「すべて展開」を選びます。
 2. [ggml-org IQ4_NL](https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF) または [Unsloth Mainline_Support UD-Q4_K_M](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/tree/main/Mainline_Support) のテキストモデルを用意します。Unsloth版は `Mainline_Support` 内のファイルを選び、拡張子を `.gguf_file` から `.gguf` に変更してください。モデルは元のフォルダに置いたまま使えます。
 3. GGUFを **chat.cmd** にドラッグすると、読み込み後に既定のブラウザーでローカルチャットが開きます。コンテキスト長は4,096トークンです。使用中はコンソールを開いたままにし、終了するときはそこで Ctrl+C を押します。
 4. 速度を測るときはチャットなどGPUを使う推論を終了し、同じGGUFを **bench.cmd** にドラッグします。GPU名と **tg768の生成速度（tok/s）** が表示されます。ウォームアップ後、コンテキスト深度0から768トークンを1回計測します。モデルの読み込み時間は計測外です。自動実行では `INKLING_NO_PAUSE=1` でキー入力待ちを省けます。
@@ -68,3 +84,35 @@ Get-FileHash "$work/inkling-rdna3-windows-gfx1100.zip" -Algorithm SHA256
 ```
 
 `build.ps1` はAMD Clangで `llama.dll` と `ggml-hip.dll` をReleaseビルドします。対象はgfx1100、HIP Graphは有効です。`make_zip.py` は公式b12606のWeb UI内蔵サーバー、ベンチマーク、ROCm 10.0のBLASライブラリとカーネルをまとめ、ライセンス文書を取得します。生成したZIPにモデルは含まれません。
+
+## ソースビルドでDFlash 2を試す
+
+このソースから作成したWindowsパッケージでは、Inkling 2 MiniのDFlash 2をサーバーの引数で有効にできます。展開したパッケージのルートでPowerShellを開き、対象GGUFとInkling 2 Mini用のドラフトGGUFを指定します。下記の例はRX 7900 XTX、UD-Q4_K_M、Q8_0ドラフトで検証した構成です。
+パッケージの `runtime/bin` と `runtime/.kpack` は、展開時の位置関係で使用します。
+
+```powershell
+Set-Location .\runtime\bin
+$env:INKLING_PP_FUSE = '1'
+$env:GGML_HIP_IQ4_GATE4 = '1'
+$env:GGML_HIP_DISABLE_SCALE_ADD_FUSION = '1'
+.\llama-server.exe -m "C:\models\Inkling-2-Mini-UD-Q4_K_M.gguf" `
+    --spec-type draft-dflash2 --spec-draft-model "C:\models\Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf" `
+    --spec-draft-n-max 7 --spec-draft-n-min 0 --spec-draft-device ROCm0 --spec-draft-ngl 99 `
+    --device ROCm0 -ngl 99 -c 5120 -b 512 -ub 512 -np 1 -ctk f16 -ctv f16 -fa on `
+    --no-warmup --host 127.0.0.1 --offline
+```
+
+DFlash 2を有効にすると、計算順序の違いにより、通常デコードと出力が一部異なる場合があります。
+完全に同じ出力が必要な場合はDFlash 2を無効にしてください。
+これはDFlash 2オン・オフ間の比較についての注意であり、異なるGPU・ビルド間の出力一致を保証するものではありません。
+
+DFlash 2は選択式です。上記のサーバーを終了し、`--spec-type none` を指定して再起動すると無効になります。
+`--spec-draft-*` の引数も外します。同じパッケージの `runtime/bin` で実行する例です。
+
+```powershell
+.\llama-server.exe -m "C:\models\Inkling-2-Mini-UD-Q4_K_M.gguf" `
+    --spec-type none --device ROCm0 -ngl 99 -c 5120 -b 512 -ub 512 -np 1 `
+    -ctk f16 -ctv f16 -fa on --no-warmup --host 127.0.0.1 --offline
+```
+
+`chat.cmd` の既定起動はDFlash 2を使用しません。既知の問題は同梱の [リリースノート](RELEASE-NOTES.md) を参照してください。

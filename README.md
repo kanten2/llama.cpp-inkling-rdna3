@@ -1,6 +1,23 @@
 # Inkling 2 Mini on Windows ROCm
 
+**[Download v0.2.2 / v0.2.2 ダウンロード](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2)** · Windows gfx1100
+
+## v0.2.2: optional DFlash 2, scored generation check
+
+Tested on **AMD Radeon RX 7900 XTX, Windows 11**, using Inkling-2-Mini-UD-Q4_K_M and the Q8_0 DFlash 2 draft. Python and Japanese scored tasks: **12 cases x 2 repetitions per mode**, with 512/4096 input-token budgets (actual inputs 469–506 / 4059–4094 tokens), Batch 1, greedy decoding, a **512-token output limit**, and natural EOS. Context 5120, prefill batch/ubatch 512, F16 KV, Flash Attention on, normal clocks; DFlash draft maximum 7. Both modes passed **24/24** generations.
+
+**Median speed of passing generations: normal decode 50.97 tok/s → DFlash 2 164.76 tok/s.** This is decode throughput on these scored tasks, not prefill, loading time, or a general speed guarantee. Generated answers were 58–294 tokens long. Complete background paragraphs and the final task were preserved. The GGUF chat template used numeric reasoning_effort=0 and an explicit assistant text-response header. Failed or length-limited outputs are excluded from speed statistics but retained in pass-rate denominators. Two alternating execution blocks were used.
+
+All 24 paired outputs had identical generated token IDs in this check. **Enabling DFlash 2 can produce output that differs in part from normal decode.** Divergence has already been observed on long inputs. This small scored check does not remove that known issue. Disable it with `--spec-type none` and remove all `--spec-draft-*` arguments. `chat.cmd` continues to default to normal decode.
+
+Earlier approximately 174 tok/s figures from repetitive/unscored raw prompts are historical diagnostics, not release performance evidence. The previous v0.2.1 measurements below, where present, are separate historical benchmarks and do not describe this DFlash 2 check. No experimental divergence-alignment or residual-mix patch is included.
+
+> **Performance evidence withdrawn (2026-12-01):** Earlier DFlash 2 throughput figures from raw 512/4096-token Japanese/Python prompts, including approximately 174 tok/s, measured repetitive or unscored output. They are historical diagnostics, not evidence of useful-answer speed. Do not use those figures or the associated DFlash 2 charts in release claims. A replacement benchmark scores answers before including timings. This does not invalidate separate fixed-input kernel measurements.
+
 [English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
+
+The source-built DFlash 2 candidate supports enabling or disabling speculative decoding. DFlash 2 can produce different output tokens from normal decode because of differences in computation order. Disable it when matching normal decode is required: stop the server and restart with `--spec-type none`, removing all `--spec-draft-*` arguments.
+[Commands](packaging/inkling-windows/README.md#optional-dflash-2) · [Known issues](packaging/inkling-windows/RELEASE-NOTES.md). This candidate is separate from the existing public v0.2.1 release and excludes experimental decode-alignment patches.
 
 **[v0.2.1](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.1)** · Windows x64 · Radeon RX 7900 XTX. Long-prompt WMMA Attention is included and defaults to off.
 

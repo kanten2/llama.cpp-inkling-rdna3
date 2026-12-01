@@ -1,5 +1,19 @@
 # Inkling 2 Mini for Windows and RX 7900 XTX
 
+**[Download v0.2.2 / v0.2.2 ダウンロード](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2)** · Windows gfx1100
+
+## v0.2.2: optional DFlash 2, scored generation check
+
+Tested on **AMD Radeon RX 7900 XTX, Windows 11**, using Inkling-2-Mini-UD-Q4_K_M and the Q8_0 DFlash 2 draft. Python and Japanese scored tasks: **12 cases x 2 repetitions per mode**, with 512/4096 input-token budgets (actual inputs 469–506 / 4059–4094 tokens), Batch 1, greedy decoding, a **512-token output limit**, and natural EOS. Context 5120, prefill batch/ubatch 512, F16 KV, Flash Attention on, normal clocks; DFlash draft maximum 7. Both modes passed **24/24** generations.
+
+**Median speed of passing generations: normal decode 50.97 tok/s → DFlash 2 164.76 tok/s.** This is decode throughput on these scored tasks, not prefill, loading time, or a general speed guarantee. Generated answers were 58–294 tokens long. Complete background paragraphs and the final task were preserved. The GGUF chat template used numeric reasoning_effort=0 and an explicit assistant text-response header. Failed or length-limited outputs are excluded from speed statistics but retained in pass-rate denominators. Two alternating execution blocks were used.
+
+All 24 paired outputs had identical generated token IDs in this check. **Enabling DFlash 2 can produce output that differs in part from normal decode.** Divergence has already been observed on long inputs. This small scored check does not remove that known issue. Disable it with `--spec-type none` and remove all `--spec-draft-*` arguments. `chat.cmd` continues to default to normal decode.
+
+Earlier approximately 174 tok/s figures from repetitive/unscored raw prompts are historical diagnostics, not release performance evidence. The previous v0.2.1 measurements below, where present, are separate historical benchmarks and do not describe this DFlash 2 check. No experimental divergence-alignment or residual-mix patch is included.
+
+> **Performance evidence withdrawn (2026-12-01):** Earlier DFlash 2 throughput figures from raw 512/4096-token Japanese/Python prompts, including approximately 174 tok/s, measured repetitive or unscored output. They are historical diagnostics, not evidence of useful-answer speed. Do not use those figures or the associated DFlash 2 charts in release claims. A replacement benchmark scores answers before including timings. This does not invalidate separate fixed-input kernel measurements.
+
 [English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
 
 **[v0.2.1](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.1)** · Windows x64 · Radeon RX 7900 XTX. Long-prompt WMMA Attention is included and defaults to off.
@@ -67,3 +81,33 @@ Get-FileHash "$work/inkling-rdna3-windows-gfx1100.zip" -Algorithm SHA256
 ```
 
 The build compiles `llama.dll` and `ggml-hip.dll` from this source with AMD Clang, target gfx1100, Release and HIP Graphs. The packager combines them with the b12606 server (including its web UI), benchmark executables and the ROCm 10.0 gfx1100 BLAS libraries and kernel data. It fetches two pinned upstream license texts while assembling the ZIP. Model files are supplied separately.
+
+## Optional DFlash 2
+
+This source-built candidate supports Inkling 2 Mini DFlash 2 on Windows RX 7900 XTX. The tested configuration uses UD-Q4_K_M and the Inkling 2 Mini Q8_0 DFlash 2 draft. Keep `runtime/bin` and `runtime/.kpack` in their packaged locations.
+
+Enabling DFlash 2 can change some output tokens compared with normal decode because of differences in computation order. Disable DFlash 2 when identical output to normal decode is required. This does not guarantee identical output across different GPUs or builds.
+
+From the extracted package directory, enable DFlash 2 with:
+
+```powershell
+Set-Location .\runtime\bin
+$env:INKLING_PP_FUSE = '1'
+$env:GGML_HIP_IQ4_GATE4 = '1'
+$env:GGML_HIP_DISABLE_SCALE_ADD_FUSION = '1'
+.\llama-server.exe -m "C:\models\Inkling-2-Mini-UD-Q4_K_M.gguf" `
+    --spec-type draft-dflash2 --spec-draft-model "C:\models\Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf" `
+    --spec-draft-n-max 7 --spec-draft-n-min 0 --spec-draft-device ROCm0 --spec-draft-ngl 99 `
+    --device ROCm0 -ngl 99 -c 5120 -b 512 -ub 512 -np 1 -ctk f16 -ctv f16 -fa on `
+    --no-warmup --host 127.0.0.1 --offline
+```
+
+To disable it, stop the server and restart with `--spec-type none`, removing all `--spec-draft-*` arguments. From the same `runtime/bin` directory:
+
+```powershell
+.\llama-server.exe -m "C:\models\Inkling-2-Mini-UD-Q4_K_M.gguf" `
+    --spec-type none --device ROCm0 -ngl 99 -c 5120 -b 512 -ub 512 -np 1 `
+    -ctk f16 -ctv f16 -fa on --no-warmup --host 127.0.0.1 --offline
+```
+
+The `chat.cmd` default uses normal decode. See [release notes and known issues](RELEASE-NOTES.md).
