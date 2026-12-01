@@ -1,5 +1,7 @@
 # 在 Windows ROCm 上執行 Inkling 2 Mini
 
+> 最新版本 v0.2.2：可選 DFlash 2。測試條件、圖表與已知問題見 [English](README.md) / [日本語](README.ja.md)。[Download v0.2.2](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2)。以下 v0.2.1 数据为历史记录。
+
 [English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
 
 **[v0.2.1](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.1)** · 適用於 Windows x64 和 Radeon RX 7900 XTX。長文輸入的 WMMA Attention 預設關閉。

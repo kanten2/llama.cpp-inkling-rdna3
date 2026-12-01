@@ -2,6 +2,51 @@
 
 [English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
 
+**[Download v0.2.2 for Windows](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2)** · Windows x64 · Radeon RX 7900 XTX
+
+Run Inkling 2 Mini locally with a bundled ROCm runtime. Normal decode remains the default; v0.2.2 adds optional DFlash 2 to the validated Windows package.
+
+![Inkling 2 Mini v0.2.2: passing-generation medians, normal decode 50.97 and DFlash 2 164.76 tok/s; 24/24 passed per mode on RX 7900 XTX / Windows 11.](benchmarks/inkling-rocm/v0.2.2/decode-en.png)
+
+## v0.2.2: scored generation check
+
+**Median speed of passing generations: normal decode 50.97 tok/s → DFlash 2 164.76 tok/s.** These are results on the tasks below, not a general speed guarantee.
+
+| Condition | Measurement |
+| --- | --- |
+| Hardware / OS | Radeon RX 7900 XTX / Windows 11, normal clocks |
+| Target / draft | Inkling-2-Mini-UD-Q4_K_M / DFlash2-Draft-Q8_0 |
+| Tasks | 12 scored Python and Japanese cases × 2 runs per mode |
+| Inputs | 512 / 4,096 token budgets; actual 469–506 / 4,059–4,094 |
+| Generation | Batch 1, greedy, **512-token output limit**, natural EOS; outputs 58–294 tokens |
+| Pass rate | Normal **24/24**; DFlash 2 **24/24** |
+| Token agreement | All **24 paired outputs** matched in this check |
+
+Python functions were checked against six test cases; Japanese answers were checked against expected JSON. Failed and length-limited outputs are excluded from throughput statistics but remain in pass-rate denominators. Timings cover decode only, excluding prefill and model loading. Runs alternated modes in two blocks. [Full conditions and chart data](benchmarks/inkling-rocm/v0.2.2/README.md) · [Prompts, outputs and timings](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/download/v0.2.2/scored-benchmark.json)
+
+> **Known issue:** Enabling DFlash 2 can produce output that differs in part from normal decode. Divergence has already been observed on long inputs; the 24 matching pairs above do not remove this limitation. When matching normal decode is required, disable DFlash 2.
+
+Earlier approximately 174 tok/s figures from repetitive or unscored raw prompts are historical diagnostics and are **not release performance evidence**. The earlier prefill and kernel benchmarks below use separate conditions.
+
+## Start with the Windows ZIP
+
+1. [Download `inkling-rdna3-windows-gfx1100.zip`](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/download/v0.2.2/inkling-rdna3-windows-gfx1100.zip) and select **Extract All**. [ZIP SHA-256](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/download/v0.2.2/inkling-rdna3-windows-gfx1100.zip.sha256)
+2. Supply a compatible Inkling 2 Mini text GGUF. Models are not bundled. [IQ4_NL](https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF) · [Unsloth Mainline_Support UD-Q4_K_M](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/tree/main/Mainline_Support)
+3. Drag the GGUF onto **`chat.cmd`** to open local chat. This uses **normal decode** by default. Keep the console open; stop it with Ctrl+C.
+
+The ZIP includes ROCm libraries. A compatible AMD driver and [Visual C++ x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe) are required. For Unsloth files ending in `.gguf_file`, rename the extension to `.gguf`.
+
+## Enable or disable DFlash 2
+
+DFlash 2 needs a compatible Inkling 2 Mini Q8_0 draft GGUF in addition to the target model. Start the packaged server with the complete command in the [v0.2.2 English guide](https://github.com/kanten2/llama.cpp-inkling-rdna3/blob/v0.2.2/packaging/inkling-windows/README.md#optional-dflash-2) or [Japanese guide](https://github.com/kanten2/llama.cpp-inkling-rdna3/blob/v0.2.2/packaging/inkling-windows/README.ja.md). It is not enabled by dragging a model onto `chat.cmd`.
+
+To disable DFlash 2, stop the server, restart with **`--spec-type none`**, and remove all **`--spec-draft-*`** arguments. Long-prompt WMMA Attention also remains opt-in.
+
+For source builds of this release, check out **tag `v0.2.2`** and follow its [build guide](https://github.com/kanten2/llama.cpp-inkling-rdna3/blob/v0.2.2/packaging/inkling-windows/README.md). This README update does not merge release implementation changes into `main`. [Release notes](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2) · [Package hash comparison and extracted-package smoke test](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/download/v0.2.2/release-validation.json)
+
+<details>
+<summary>Earlier benchmarks (v0.2.1 / prefill / b12606)</summary>
+
 **[v0.2.1](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.1)** · Windows x64 · Radeon RX 7900 XTX. Long-prompt WMMA Attention is included and defaults to off.
 
 ![Inkling 2 Mini v0.2.0 / v0.2.1 · RX 7900 XTX](benchmarks/inkling-rocm/charts/inkling-rdna3-v0.2.1-en.png)
@@ -67,6 +112,9 @@ You need Windows x64, a Radeon RX 7900 XTX with a compatible AMD driver, and the
 4. To check speed, press **Ctrl+C in the chat console** to stop the server, then drag the same GGUF onto **`bench.cmd`**. It prints the GPU name and the speed of one timed 768-token generation after warm-up.
 
 Both launchers use your Windows display language. The four guides above cover language selection and building the ZIP from source.
+
+
+</details>
 
 ## About the upstream llama.cpp project
 

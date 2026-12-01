@@ -2,6 +2,51 @@
 
 [English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
 
+**[Windows正式版 v0.2.2をダウンロード](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2)** · Windows x64 · Radeon RX 7900 XTX
+
+ROCmランタイム同梱のZIPでInkling 2 Miniをローカル実行できます。既定は通常デコードです。v0.2.2では、検証済みのWindows構成でDFlash 2を選択できます。
+
+![Inkling 2 Mini v0.2.2：合格した生成の速度中央値は通常50.97、DFlash 2 164.76 tok/s。RX 7900 XTX・Windows 11、両方式24/24合格。](benchmarks/inkling-rocm/v0.2.2/decode-ja.png)
+
+## v0.2.2の採点付き生成確認
+
+**合格した生成の速度中央値：通常デコード 50.97 tok/s → DFlash 2 164.76 tok/s**。以下の課題と条件での結果であり、すべての生成で同じ速度を保証するものではありません。
+
+| 条件 | 測定内容 |
+| --- | --- |
+| GPU・OS | Radeon RX 7900 XTX・Windows 11、通常クロック |
+| モデル・ドラフト | Inkling-2-Mini-UD-Q4_K_M・DFlash2-Draft-Q8_0 |
+| 課題 | Python・日本語の採点課題 **12件×2回（各方式）** |
+| 入力 | 512／4,096トークン予算。実入力469～506／4,059～4,094 |
+| 生成 | Batch 1・greedy・**出力上限512トークン**・自然終了。生成長58～294 |
+| 合格率 | 通常 **24/24**・DFlash 2 **24/24** |
+| 生成ID | 今回の対応する **24組すべて一致** |
+
+Python関数は各6テスト、日本語は正解JSONで採点しました。誤答や上限で打ち切られた回答は速度集計から除外し、合格率の分母には残します。速度は生成区間のみで、prefill・モデル読み込み時間を含みません。実行順を交互にした2ブロックの測定です。[詳しい条件・グラフ用データ](benchmarks/inkling-rocm/v0.2.2/README.md) · [入力・出力・計時の生データ](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/download/v0.2.2/scored-benchmark.json)
+
+> **既知の問題：DFlash 2を有効にすると、通常デコードと出力が一部異なる場合があります。** 長い入力では分岐を確認済みです。今回の24組の一致は、すべての入力での一致を保証しません。通常デコードと同じ出力が必要な場合はDFlash 2を無効にしてください。
+
+以前の約174 tok/s等は「繰り返し出力での測定値／未採点の診断値」として保存し、**リリースの性能根拠には使いません**。下部に残す過去のprefill・カーネル測定は別条件です。
+
+## Windows ZIPで始める
+
+1. [`inkling-rdna3-windows-gfx1100.zip`](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/download/v0.2.2/inkling-rdna3-windows-gfx1100.zip)をダウンロードして「すべて展開」します。[ZIPのSHA-256](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/download/v0.2.2/inkling-rdna3-windows-gfx1100.zip.sha256)
+2. Inkling 2 MiniのテキストGGUFを別途用意します。モデルは同梱しません。[IQ4_NL](https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF) · [Unsloth Mainline_Support UD-Q4_K_M](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/tree/main/Mainline_Support)
+3. GGUFを **`chat.cmd`** にドラッグするとローカルチャットが開きます。**既定は通常デコード**です。コンソールを開いたまま使い、終了時はCtrl+Cを押します。
+
+ROCmランタイムは同梱済みです。対応AMDドライバーと[Visual C++ x64ランタイム](https://aka.ms/vs/17/release/vc_redist.x64.exe)が必要です。Unslothの拡張子が`.gguf_file`の場合は`.gguf`に変更してください。
+
+## DFlash 2のオン・オフ
+
+DFlash 2には対象モデルに加え、対応するInkling 2 Mini用Q8_0ドラフトGGUFが必要です。[v0.2.2の日本語ガイド](https://github.com/kanten2/llama.cpp-inkling-rdna3/blob/v0.2.2/packaging/inkling-windows/README.ja.md)の完全な起動コマンドで、展開したパッケージのサーバーを起動します。`chat.cmd`へのドラッグだけでは有効になりません。
+
+無効にするにはサーバーを停止し、**`--spec-type none`**を指定して、**`--spec-draft-*`の引数をすべて外して**再起動してください。長文入力用WMMA Attentionも既定OFFのままです。
+
+このリリースをソースからビルドする場合は、**タグ`v0.2.2`**を取得し、その[ビルド手順](https://github.com/kanten2/llama.cpp-inkling-rdna3/blob/v0.2.2/packaging/inkling-windows/README.ja.md)に従ってください。今回のREADME更新は`main`へ実装変更を取り込むものではありません。[リリースノート](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2) · [梱包物のハッシュ比較・展開後の動作確認](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/download/v0.2.2/release-validation.json)
+
+<details>
+<summary>過去の測定（v0.2.1・prefill・b12606比較）</summary>
+
 **[v0.2.1](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.1)** · Windows x64・Radeon RX 7900 XTX向け。長文入力用のWMMA Attentionを同梱し、初期設定はOFFです。
 
 ![Inkling 2 Mini v0.2.0 / v0.2.1 · RX 7900 XTX](benchmarks/inkling-rocm/charts/inkling-rdna3-v0.2.1-ja.png)
@@ -59,6 +104,9 @@ Unsloth Mainline_Support UD-Q4_K_Mのtg768は、ループ層のスケール修�
 2. [IQ4_NL](https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF) または [Unsloth Mainline_Support UD-Q4_K_M](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/tree/main/Mainline_Support) のGGUFを別途用意します。Unsloth版は拡張子を `.gguf_file` から `.gguf` に変更します。
 3. GGUFを **chat.cmd** にドラッグすると、ブラウザーにコンテキスト4,096トークンのローカルチャットが開きます。利用中はコンソールを開いたままにします。
 4. 測速時はチャットのコンソールで **Ctrl+C** を押して停止し、同じGGUFを **bench.cmd** にドラッグします。GPU名と、ウォームアップ後に768トークンを生成した速度が表示されます。
+
+
+</details>
 
 ## 本家llama.cppの資料
 

@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-01",
+  "gpu": "AMD Radeon RX 7900 XTX",
+  "os": "Windows 11 Pro Insider Preview 10.0.28120",
+  "model": "Inkling-2-Mini-UD-Q4_K_M",
+  "draft": "Inkling-2-Mini-DFlash2-Draft-Q8_0",
+  "tasks": "12 scored Python/Japanese cases x 2 runs per mode",
+  "output_limit": 512,
+  "stats": {
+    "normal": {
+      "attempts": 24,
+      "passed": 24,
+      "failed": 0,
+      "pass_rate": 1.0,
+      "passed_only_median_tps": 50.973279999928295,
+      "failures": []
+    },
+    "dflash2": {
+      "attempts": 24,
+      "passed": 24,
+      "failed": 0,
+      "pass_rate": 1.0,
+      "passed_only_median_tps": 164.76391650801463,
+      "failures": []
+    }
+  },
+  "paired_ids_identical": 24,
+  "total_pairs": 24,
+  "raw_data": "https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/download/v0.2.2/scored-benchmark.json",
+  "known_issue": "DFlash 2 can differ from normal decode; long-input divergence observed."
+}
