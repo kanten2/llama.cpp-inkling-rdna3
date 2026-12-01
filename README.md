@@ -8,25 +8,43 @@ Run Inkling 2 Mini locally with a bundled ROCm runtime. Normal decode remains th
 
 ![Inkling 2 Mini v0.2.2: passing-generation medians, normal decode 50.97 and DFlash 2 164.76 tok/s; 24/24 passed per mode on RX 7900 XTX / Windows 11.](benchmarks/inkling-rocm/v0.2.2/decode-en.png)
 
-## v0.2.2: scored generation check
+## v0.2.2: DFlash 2 (optional)
 
-**Median speed of passing generations: normal decode 50.97 tok/s → DFlash 2 164.76 tok/s.** These are results on the tasks below, not a general speed guarantee.
+On the scored tasks below, DFlash 2 delivered **about 3.2 times the decode throughput** (median of passing generations: **50.97 → 164.76 tok/s**, ratio of the two mode medians). Normal decode remains the default.
 
-| Condition | Measurement |
-| --- | --- |
-| Hardware / OS | Radeon RX 7900 XTX / Windows 11, normal clocks |
-| Target / draft | Inkling-2-Mini-UD-Q4_K_M / DFlash2-Draft-Q8_0 |
-| Tasks | 12 scored Python and Japanese cases × 2 runs per mode |
-| Inputs | 512 / 4,096 token budgets; actual 469–506 / 4,059–4,094 |
-| Generation | Batch 1, greedy, **512-token output limit**, natural EOS; outputs 58–294 tokens |
-| Pass rate | Normal **24/24**; DFlash 2 **24/24** |
-| Token agreement | All **24 paired outputs** matched in this check |
+- **Enable:** DFlash 2 works in the published Windows ZIP; a source build is not required. Extract the whole ZIP, stop any running server, and run the PowerShell command below. Supply your own target GGUF and compatible Inkling 2 Mini DFlash 2 Q8_0 draft. Dragging a model onto `chat.cmd` does not enable DFlash 2.
+- **Disable:** stop the server and restart with `--spec-type none`, removing every `--spec-draft-*` argument.
 
-Python functions were checked against six test cases; Japanese answers were checked against expected JSON. Failed and length-limited outputs are excluded from throughput statistics but remain in pass-rate denominators. Timings cover decode only, excluding prefill and model loading. Runs alternated modes in two blocks. [Full conditions and chart data](benchmarks/inkling-rocm/v0.2.2/README.md) · [Prompts, outputs and timings](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/download/v0.2.2/scored-benchmark.json)
+```powershell
+# Run from the fully extracted ZIP folder; replace the model paths.
+Set-Location .\runtime\bin
+$env:INKLING_PP_FUSE = '1'
+$env:GGML_HIP_IQ4_GATE4 = '1'
+$env:GGML_HIP_DISABLE_SCALE_ADD_FUSION = '1'
+.\llama-server.exe -m "C:\models\Inkling-2-Mini-UD-Q4_K_M.gguf" `
+    --spec-type draft-dflash2 --spec-draft-model "C:\models\Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf" `
+    --spec-draft-n-max 7 --spec-draft-n-min 0 --spec-draft-device ROCm0 --spec-draft-ngl 99 `
+    --device ROCm0 -ngl 99 -c 5120 -b 512 -ub 512 -np 1 -ctk f16 -ctv f16 -fa on `
+    --no-warmup --host 127.0.0.1 --offline
+```
 
-> **Known issue:** Enabling DFlash 2 can produce output that differs in part from normal decode. Divergence has already been observed on long inputs; the 24 matching pairs above do not remove this limitation. When matching normal decode is required, disable DFlash 2.
+### Measurement conditions
 
-Earlier approximately 174 tok/s figures from repetitive or unscored raw prompts are historical diagnostics and are **not release performance evidence**. The earlier prefill and kernel benchmarks below use separate conditions.
+- GPU / OS: AMD Radeon RX 7900 XTX, Windows 11, normal clocks.
+- Model: Inkling-2-Mini-UD-Q4_K_M; Q8_0 DFlash 2 draft, maximum width 7.
+- Tasks: 12 scored Python/Japanese cases × 2 runs per mode; both modes passed **24/24**.
+- Inputs: approximately 500 / 4,100 tokens (actual 469–506 / 4,059–4,094). **Output limit 512 tokens**; outputs 58–294 tokens, natural EOS.
+- Settings: Batch 1, greedy, context 5,120, F16 KV, Flash Attention on, prefill batch/ubatch 512.
+- Response format: numeric `reasoning_effort=0` in the GGUF chat template **plus** the explicit assistant text header `<|message_model|><|content_text|>`, so the benchmark requested final text without a thinking channel. `reasoning_effort=0` alone is not asserted to disable thinking.
+- Aggregation: wrong or length-limited answers are excluded from throughput but retained in pass-rate denominators. Two blocks alternated execution order.
+
+The command above starts the server. Output limit, greedy sampling and response format were specified in benchmark requests. Python functions passed six tests each; Japanese answers were checked against expected JSON. [Prompts, outputs and timings](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/download/v0.2.2/scored-benchmark.json)
+
+These figures cover decode on the specified tasks, not prompt processing, reasoning-enabled requests or long outputs. They are not directly comparable to the older tg768 result of 56.67 tok/s. The separate 1,024-token output-limit diagnostic was not part of this speed measurement.
+
+### Known issue
+
+Enabling DFlash 2 can produce output that differs in part from normal decode because of computation-order differences. All 24 paired outputs matched token IDs here, but divergence was observed on long inputs. Disable DFlash 2 when identical output to normal decode is required.
 
 ## Start with the Windows ZIP
 
@@ -36,11 +54,7 @@ Earlier approximately 174 tok/s figures from repetitive or unscored raw prompts 
 
 The ZIP includes ROCm libraries. A compatible AMD driver and [Visual C++ x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe) are required. For Unsloth files ending in `.gguf_file`, rename the extension to `.gguf`.
 
-## Enable or disable DFlash 2
-
-DFlash 2 needs a compatible Inkling 2 Mini Q8_0 draft GGUF in addition to the target model. Start the packaged server with the complete command in the [v0.2.2 English guide](https://github.com/kanten2/llama.cpp-inkling-rdna3/blob/v0.2.2/packaging/inkling-windows/README.md#optional-dflash-2) or [Japanese guide](https://github.com/kanten2/llama.cpp-inkling-rdna3/blob/v0.2.2/packaging/inkling-windows/README.ja.md). It is not enabled by dragging a model onto `chat.cmd`.
-
-To disable DFlash 2, stop the server, restart with **`--spec-type none`**, and remove all **`--spec-draft-*`** arguments. Long-prompt WMMA Attention also remains opt-in.
+## Build from source
 
 For source builds of this release, check out **tag `v0.2.2`** and follow its [build guide](https://github.com/kanten2/llama.cpp-inkling-rdna3/blob/v0.2.2/packaging/inkling-windows/README.md). This README update does not merge release implementation changes into `main`. [Release notes](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2) · [Package hash comparison and extracted-package smoke test](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/download/v0.2.2/release-validation.json)
 
@@ -123,3 +137,4 @@ This fork is based on ggml-org's **llama.cpp b12606**. The following resources b
 - **Tools and development.** The upstream documentation covers the CLI, server, Docker, Android, multi-GPU setups and other platforms. [Upstream documentation index](https://github.com/ggml-org/llama.cpp/blob/b12606/README.md#documentation)
 - **Contributing to ggml-org/llama.cpp.** The original maintainers explain how they review pull requests and grant roles in their repository. [Upstream contributing guide](https://github.com/ggml-org/llama.cpp/blob/b12606/CONTRIBUTING.md)
 - **Acknowledgements and licenses.** The original project credits the libraries used by llama.cpp. The Windows ZIP includes third-party notices in its `licenses/` folder. [Upstream acknowledgements](https://github.com/ggml-org/llama.cpp/blob/b12606/README.md#acknowledgements) · [llama.cpp license](LICENSE)
+
