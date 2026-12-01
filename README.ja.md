@@ -8,25 +8,43 @@ ROCmランタイム同梱のZIPでInkling 2 Miniをローカル実行できま�
 
 ![Inkling 2 Mini v0.2.2：合格した生成の速度中央値は通常50.97、DFlash 2 164.76 tok/s。RX 7900 XTX・Windows 11、両方式24/24合格。](benchmarks/inkling-rocm/v0.2.2/decode-ja.png)
 
-## v0.2.2の採点付き生成確認
+## v0.2.2：DFlash 2（選択式）
 
-**合格した生成の速度中央値：通常デコード 50.97 tok/s → DFlash 2 164.76 tok/s**。以下の課題と条件での結果であり、すべての生成で同じ速度を保証するものではありません。
+採点課題でのデコード速度が、DFlash 2により**約3.2倍**になりました（合格した生成の中央値：**50.97 → 164.76 tok/s**。両方式の中央値の比）。既定は通常デコードのままです。
 
-| 条件 | 測定内容 |
-| --- | --- |
-| GPU・OS | Radeon RX 7900 XTX・Windows 11、通常クロック |
-| モデル・ドラフト | Inkling-2-Mini-UD-Q4_K_M・DFlash2-Draft-Q8_0 |
-| 課題 | Python・日本語の採点課題 **12件×2回（各方式）** |
-| 入力 | 512／4,096トークン予算。実入力469～506／4,059～4,094 |
-| 生成 | Batch 1・greedy・**出力上限512トークン**・自然終了。生成長58～294 |
-| 合格率 | 通常 **24/24**・DFlash 2 **24/24** |
-| 生成ID | 今回の対応する **24組すべて一致** |
+- **有効にする方法：公開済みWindows ZIPで利用できます。ソースビルドは不要です。** ZIPをすべて展開し、起動中のサーバーを停止して、下のPowerShellコマンドを実行します。対象GGUFと対応するInkling 2 Mini用DFlash 2ドラフトQ8_0は別途必要です。`chat.cmd`へのドラッグだけではDFlash 2は有効になりません。
+- **無効に戻す方法：** サーバーを停止し、`--spec-type none`を指定して`--spec-draft-*`を外して再起動します。
 
-Python関数は各6テスト、日本語は正解JSONで採点しました。誤答や上限で打ち切られた回答は速度集計から除外し、合格率の分母には残します。速度は生成区間のみで、prefill・モデル読み込み時間を含みません。実行順を交互にした2ブロックの測定です。[詳しい条件・グラフ用データ](benchmarks/inkling-rocm/v0.2.2/README.md) · [入力・出力・計時の生データ](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/download/v0.2.2/scored-benchmark.json)
+```powershell
+# Run from the fully extracted ZIP folder; replace the model paths.
+Set-Location .\runtime\bin
+$env:INKLING_PP_FUSE = '1'
+$env:GGML_HIP_IQ4_GATE4 = '1'
+$env:GGML_HIP_DISABLE_SCALE_ADD_FUSION = '1'
+.\llama-server.exe -m "C:\models\Inkling-2-Mini-UD-Q4_K_M.gguf" `
+    --spec-type draft-dflash2 --spec-draft-model "C:\models\Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf" `
+    --spec-draft-n-max 7 --spec-draft-n-min 0 --spec-draft-device ROCm0 --spec-draft-ngl 99 `
+    --device ROCm0 -ngl 99 -c 5120 -b 512 -ub 512 -np 1 -ctk f16 -ctv f16 -fa on `
+    --no-warmup --host 127.0.0.1 --offline
+```
 
-> **既知の問題：DFlash 2を有効にすると、通常デコードと出力が一部異なる場合があります。** 長い入力では分岐を確認済みです。今回の24組の一致は、すべての入力での一致を保証しません。通常デコードと同じ出力が必要な場合はDFlash 2を無効にしてください。
+### 測定条件
 
-以前の約174 tok/s等は「繰り返し出力での測定値／未採点の診断値」として保存し、**リリースの性能根拠には使いません**。下部に残す過去のprefill・カーネル測定は別条件です。
+- GPU・OS：AMD Radeon RX 7900 XTX、Windows 11、通常クロック。
+- モデル：Inkling-2-Mini-UD-Q4_K_M、DFlash 2ドラフトQ8_0（最大幅7）。
+- 課題：Python・日本語の採点課題12件×各方式2回。合格率は両方式とも**24/24**。
+- 入力：約500／約4,100トークン（実入力469～506／4,059～4,094）。**出力上限512トークン**、生成長58～294トークン、自然終了。
+- 設定：Batch 1、greedy、コンテキスト5,120、F16 KV、Flash Attention有効、prefill batch／ubatch 512。
+- 回答形式：GGUFのチャットテンプレートに数値の`reasoning_effort=0`を渡し、回答用ヘッダー`<|message_model|><|content_text|>`を明示した、思考文を生成しない入力形式。`reasoning_effort=0`だけで推論オフを保証するという意味ではありません。
+- 集計：誤答・打ち切りは速度集計から除き、合格率の分母には含めます。実行順を交互にした2ブロックで測定しました。
+
+上のコマンドはサーバーの起動例です。出力上限やgreedy、回答形式は測定リクエスト側で指定しました。Python関数は各6テスト、日本語は正解JSONで採点しています。[入力・出力・計時の生データ](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/download/v0.2.2/scored-benchmark.json)
+
+この数値は上記の課題でのデコード速度です。入力の読み込み時間や、推論オン・長い出力での速度向上を保証するものではありません。過去のtg768（56.67 tok/s）とは条件が異なるため、直接比較できません。出力上限1,024は別の打ち切り原因調査で使った値で、この速度測定には使っていません。
+
+### 注意
+
+DFlash 2を有効にすると、計算順序の違いにより、通常デコードと出力が一部異なる場合があります。今回の24組では生成IDが全一致しましたが、長い入力では差を確認しています。通常デコードと完全に同じ出力が必要な場合は無効にしてください。
 
 ## Windows ZIPで始める
 
@@ -36,11 +54,7 @@ Python関数は各6テスト、日本語は正解JSONで採点しました。誤
 
 ROCmランタイムは同梱済みです。対応AMDドライバーと[Visual C++ x64ランタイム](https://aka.ms/vs/17/release/vc_redist.x64.exe)が必要です。Unslothの拡張子が`.gguf_file`の場合は`.gguf`に変更してください。
 
-## DFlash 2のオン・オフ
-
-DFlash 2には対象モデルに加え、対応するInkling 2 Mini用Q8_0ドラフトGGUFが必要です。[v0.2.2の日本語ガイド](https://github.com/kanten2/llama.cpp-inkling-rdna3/blob/v0.2.2/packaging/inkling-windows/README.ja.md)の完全な起動コマンドで、展開したパッケージのサーバーを起動します。`chat.cmd`へのドラッグだけでは有効になりません。
-
-無効にするにはサーバーを停止し、**`--spec-type none`**を指定して、**`--spec-draft-*`の引数をすべて外して**再起動してください。長文入力用WMMA Attentionも既定OFFのままです。
+## ソースビルド
 
 このリリースをソースからビルドする場合は、**タグ`v0.2.2`**を取得し、その[ビルド手順](https://github.com/kanten2/llama.cpp-inkling-rdna3/blob/v0.2.2/packaging/inkling-windows/README.ja.md)に従ってください。今回のREADME更新は`main`へ実装変更を取り込むものではありません。[リリースノート](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2) · [梱包物のハッシュ比較・展開後の動作確認](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/download/v0.2.2/release-validation.json)
 
@@ -111,3 +125,4 @@ Unsloth Mainline_Support UD-Q4_K_Mのtg768は、ループ層のスケール修�
 ## 本家llama.cppの資料
 
 このフォークのベースはllama.cpp b12606です。本家のツール・開発手順、貢献案内、依存ライブラリの情報は以下から参照できます。[本家の文書一覧](https://github.com/ggml-org/llama.cpp/blob/b12606/README.md#documentation) · [本家への貢献](https://github.com/ggml-org/llama.cpp/blob/b12606/CONTRIBUTING.md) · [謝辞](https://github.com/ggml-org/llama.cpp/blob/b12606/README.md#acknowledgements) · [ライセンス](LICENSE)
+
