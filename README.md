@@ -25,8 +25,38 @@ $env:GGML_HIP_DISABLE_SCALE_ADD_FUSION = '1'
     --spec-type draft-dflash2 --spec-draft-model "C:\models\Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf" `
     --spec-draft-n-max 7 --spec-draft-n-min 0 --spec-draft-device ROCm0 --spec-draft-ngl 99 `
     --device ROCm0 -ngl 99 -c 5120 -b 512 -ub 512 -np 1 -ctk f16 -ctv f16 -fa on `
-    --no-warmup --host 127.0.0.1 --offline
+    --no-warmup --host 127.0.0.1 --port 8080 --offline
 ```
+
+### Download the draft model
+
+Download [Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf (about 538 MB)](https://huggingface.co/maternion/Inkling-2-Mini-DFlash2-GGUF/resolve/99bde2f1a9da85b636037de946040c4c98623f08/Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf?download=true) from [maternion/Inkling-2-Mini-DFlash2-GGUF](https://huggingface.co/maternion/Inkling-2-Mini-DFlash2-GGUF). The link pins revision `99bde2f1a9da85b636037de946040c4c98623f08`, the same file used in the measurements. Save it separately and use its path for `--spec-draft-model`.
+
+SHA-256: `fb1401ea63549d7f669d2b7a676ef364b09b6866464478d9303e333631a7b168`. Check a downloaded file with `Get-FileHash -Algorithm SHA256 "C:\models\Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf"`.
+
+This is a third-party quantization, not a model made or redistributed by this fork. The publisher's [model card](https://huggingface.co/maternion/Inkling-2-Mini-DFlash2-GGUF#license) declares **Apache-2.0**; follow the publisher's license and attribution terms. The target model is a separate download. The Windows ZIP contains neither model.
+
+### Environment variables in the command
+
+| Variable | Purpose and requirement |
+| --- | --- |
+| `INKLING_PP_FUSE=1` | Enables Inkling prefill bias/mask fusion; optional for startup, set to 1 to reproduce the measured configuration. |
+| `GGML_HIP_IQ4_GATE4=1` | Selects the four-wave IQ4_NL gate/up path; optional and **inactive for this UD-Q4_K_M measurement**, retained only to match the original environment. |
+| `GGML_HIP_DISABLE_SCALE_ADD_FUSION=1` | Disables SCALE+ADD fusion and uses separate operations; not required to start DFlash 2, but keep 1 to reproduce the published arithmetic configuration. |
+
+The four scored normal/DFlash 2 run logs contain zero `IQ4_NL gate/up: using 4 waves` activation messages, while all four report prefill fusion. The implementation restricts gate4 to `GGML_TYPE_IQ4_NL`; the setting is not the cause of the UD-Q4_K_M result. [Gate4 condition](https://github.com/kanten2/llama.cpp-inkling-rdna3/blob/v0.2.2/ggml/src/ggml-cuda/mmvq.cu#L1366-L1382)
+
+### PowerShell settings and connection
+
+`$env:` settings apply to the current PowerShell and child processes. Starting `chat.cmd` from the same window inherits them, but its launcher explicitly sets gate4 and disable-scale-add to 1 and only supplies `INKLING_PP_FUSE=1` when that variable is absent. An existing `INKLING_PP_FUSE=0`, for example, carries through. A fresh PowerShell opened independently from the Start menu returns to the launcher's standard settings; starting another `pwsh` from the modified shell still inherits its environment. These commands do not persist settings in the user/system environment.
+
+After the command reports that it is listening, open **[http://127.0.0.1:8080](http://127.0.0.1:8080)** in your browser. This is a local-only address. If you change `--port`, use that port in the URL. `chat.cmd` opens its own browser automatically.
+
+### Performance depends on the content
+
+DFlash 2's benefit depends on how many draft tokens the target accepts. **Conversational prose may benefit less than code.** The published code/structured-Japanese tasks do not establish conversational throughput; about 3.2× is not a promise for every prompt.
+
+
 
 ### Measurement conditions
 
@@ -137,4 +167,5 @@ This fork is based on ggml-org's **llama.cpp b12606**. The following resources b
 - **Tools and development.** The upstream documentation covers the CLI, server, Docker, Android, multi-GPU setups and other platforms. [Upstream documentation index](https://github.com/ggml-org/llama.cpp/blob/b12606/README.md#documentation)
 - **Contributing to ggml-org/llama.cpp.** The original maintainers explain how they review pull requests and grant roles in their repository. [Upstream contributing guide](https://github.com/ggml-org/llama.cpp/blob/b12606/CONTRIBUTING.md)
 - **Acknowledgements and licenses.** The original project credits the libraries used by llama.cpp. The Windows ZIP includes third-party notices in its `licenses/` folder. [Upstream acknowledgements](https://github.com/ggml-org/llama.cpp/blob/b12606/README.md#acknowledgements) · [llama.cpp license](LICENSE)
+
 

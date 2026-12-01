@@ -1,6 +1,63 @@
 # 在 Windows ROCm 上執行 Inkling 2 Mini
 
-> 最新版本 v0.2.2：可選 DFlash 2。測試條件、圖表與已知問題見 [English](README.md) / [日本語](README.ja.md)。[Download v0.2.2](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2)。以下 v0.2.1 数据为历史记录。
+[English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
+
+## v0.2.2：DFlash 2（可選）
+
+[下載Windows ZIP](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2)。預設仍為一般解碼；無須從原始碼建置。解壓後停止已執行的伺服器，從ZIP目錄執行以下PowerShell命令（替換模型路徑）。停用時，停止伺服器，改用`--spec-type none`並移除所有`--spec-draft-*`參數後重新啟動。
+
+```powershell
+# Run from the fully extracted ZIP folder; replace the model paths.
+Set-Location .\runtime\bin
+$env:INKLING_PP_FUSE = '1'
+$env:GGML_HIP_IQ4_GATE4 = '1'
+$env:GGML_HIP_DISABLE_SCALE_ADD_FUSION = '1'
+.\llama-server.exe -m "C:\models\Inkling-2-Mini-UD-Q4_K_M.gguf" `
+    --spec-type draft-dflash2 --spec-draft-model "C:\models\Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf" `
+    --spec-draft-n-max 7 --spec-draft-n-min 0 --spec-draft-device ROCm0 --spec-draft-ngl 99 `
+    --device ROCm0 -ngl 99 -c 5120 -b 512 -ub 512 -np 1 -ctk f16 -ctv f16 -fa on `
+    --no-warmup --host 127.0.0.1 --port 8080 --offline
+```
+
+### 下載草稿模型
+
+從[maternion/Inkling-2-Mini-DFlash2-GGUF](https://huggingface.co/maternion/Inkling-2-Mini-DFlash2-GGUF)下載[Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf（約538 MB）](https://huggingface.co/maternion/Inkling-2-Mini-DFlash2-GGUF/resolve/99bde2f1a9da85b636037de946040c4c98623f08/Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf?download=true)。連結固定至實測使用的版本`99bde2f1a9da85b636037de946040c4c98623f08`。另外儲存檔案，並將路徑傳給`--spec-draft-model`。
+
+SHA-256：`fb1401ea63549d7f669d2b7a676ef364b09b6866464478d9303e333631a7b168`。可執行`Get-FileHash -Algorithm SHA256 "C:\models\Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf"`核對。
+
+這是第三方量化並發布的模型，不是本分支自行製作或重新散布的模型。發布者的[模型卡](https://huggingface.co/maternion/Inkling-2-Mini-DFlash2-GGUF#license)標示**Apache-2.0**；請遵守原發布者的授權及署名要求。目標模型亦須另外下載，Windows ZIP不包含模型。
+
+### 啟動命令中的環境變數
+
+| 變數 | 用途及是否必要 |
+| --- | --- |
+| `INKLING_PP_FUSE=1` | 啟用Inkling預填充位置偏置／遮罩融合；啟動時可選，為重現實測設定請設為1。 |
+| `GGML_HIP_IQ4_GATE4=1` | 選擇IQ4_NL gate/up的4-wave路徑；可選，**對本次UD-Q4_K_M測量不生效**，保留僅為記錄原測量環境。 |
+| `GGML_HIP_DISABLE_SCALE_ADD_FUSION=1` | 停用SCALE＋ADD融合，分別執行；並非啟動DFlash 2的必要設定，但重現實測運算設定時應維持1。 |
+
+四份一般／DFlash 2評分執行日誌中，`IQ4_NL gate/up: using 4 waves`啟用標記均為0次，四份均有預填充融合標記。程式碼亦將gate4限定於`GGML_TYPE_IQ4_NL`，它不是本次UD-Q4_K_M加速的來源。[適用條件](https://github.com/kanten2/llama.cpp-inkling-rdna3/blob/v0.2.2/ggml/src/ggml-cuda/mmvq.cu#L1366-L1382)
+
+### PowerShell環境繼承與連線位址
+
+`$env:`設定適用於目前的PowerShell及其子處理程序。在相同視窗啟動`chat.cmd`會繼承環境，但啟動器會把gate4及disable-scale-add重新設為1，只有`INKLING_PP_FUSE`未設定時才設為1。因此既有的`INKLING_PP_FUSE=0`會保留。從開始功能表獨立開啟新的PowerShell可回到啟動器的標準設定；在已修改的視窗執行`pwsh`仍會繼承環境。這些命令不會將變數永久寫入使用者或系統設定。
+
+伺服器顯示開始監聽後，在瀏覽器開啟**[http://127.0.0.1:8080](http://127.0.0.1:8080)**。此位址僅供本機存取；若變更`--port`，URL也須使用相同連接埠。`chat.cmd`會自動開啟瀏覽器。
+
+### 加速效果取決於內容
+
+DFlash 2的效果取決於目標模型接受草稿token的比例。**對話文字的提升可能小於程式碼。** 已公布的程式碼／結構化日語任務不代表對話效能，不能保證每個提示都有約3.2倍速度。
+
+### 測量條件與注意事項
+
+RX 7900 XTX、Windows 11、一般時脈；Inkling-2-Mini-UD-Q4_K_M和Q8_0草稿（最大寬度7）。Python／日語12項評分任務×每模式2次，均通過24/24。合格輸出的速度中位數：**50.97 → 164.76 tok/s**。輸入約500／4,100 token（實際469–506／4,059–4,094），輸出上限512，實際58–294，自然結束。Batch 1、greedy、上下文5120、F16 KV、Flash Attention開啟。範本中設定數值`reasoning_effort=0`並明確加上回答標頭`<|message_model|><|content_text|>`。錯誤或截斷回答不計入速度，但保留在合格率分母中；兩輪交替執行。
+
+**DFlash 2開啟後，輸出可能與一般解碼不同。** 本次24組token ID完全一致，但長輸入已有分歧紀錄；如要求相同輸出請停用。此速度不含輸入處理，不保證開啟推理或長輸出的加速，也不能與舊tg768的56.67 tok/s直接比較。[原始資料](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/download/v0.2.2/scored-benchmark.json)
+
+從原始碼建置請使用`v0.2.2`標籤；本次僅更新文件，不變更ZIP、標籤或發布內容。
+
+<details>
+<summary>v0.2.1 历史记录 / 歷史紀錄</summary>
+
 
 [English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
 
@@ -65,3 +122,6 @@ $env:INKLING_ATTN_WMMA = '1'
 ## 上游 llama.cpp 文件
 
 本分支以 llama.cpp b12606 為基礎。上游專案提供工具文件、貢獻指南與第三方函式庫說明。[上游文件](https://github.com/ggml-org/llama.cpp/blob/b12606/README.md#documentation) · [貢獻指南](https://github.com/ggml-org/llama.cpp/blob/b12606/CONTRIBUTING.md) · [致謝](https://github.com/ggml-org/llama.cpp/blob/b12606/README.md#acknowledgements) · [授權條款](LICENSE)
+
+
+</details>

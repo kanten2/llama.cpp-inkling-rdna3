@@ -25,8 +25,38 @@ $env:GGML_HIP_DISABLE_SCALE_ADD_FUSION = '1'
     --spec-type draft-dflash2 --spec-draft-model "C:\models\Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf" `
     --spec-draft-n-max 7 --spec-draft-n-min 0 --spec-draft-device ROCm0 --spec-draft-ngl 99 `
     --device ROCm0 -ngl 99 -c 5120 -b 512 -ub 512 -np 1 -ctk f16 -ctv f16 -fa on `
-    --no-warmup --host 127.0.0.1 --offline
+    --no-warmup --host 127.0.0.1 --port 8080 --offline
 ```
+
+### ドラフトモデルの入手先
+
+[maternion/Inkling-2-Mini-DFlash2-GGUF](https://huggingface.co/maternion/Inkling-2-Mini-DFlash2-GGUF)の[Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf（約538 MB）](https://huggingface.co/maternion/Inkling-2-Mini-DFlash2-GGUF/resolve/99bde2f1a9da85b636037de946040c4c98623f08/Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf?download=true)をダウンロードしてください。測定に使ったリビジョン`99bde2f1a9da85b636037de946040c4c98623f08`に固定したリンクです。別途保存し、そのパスを`--spec-draft-model`に指定します。
+
+SHA-256：`fb1401ea63549d7f669d2b7a676ef364b09b6866464478d9303e333631a7b168`。`Get-FileHash -Algorithm SHA256 "C:\models\Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf"`で確認できます。
+
+このドラフトは第三者が量子化・公開したもので、本フォークの自作モデルでも再配布物でもありません。公開元の[モデルカード](https://huggingface.co/maternion/Inkling-2-Mini-DFlash2-GGUF#license)は**Apache-2.0**を明記しています。公開元のライセンス・帰属表示条件に従ってください。対象モデルも別途必要で、Windows ZIPにモデルは含まれません。
+
+### 起動コマンドの環境変数
+
+| 変数 | 目的・必須か任意か |
+| --- | --- |
+| `INKLING_PP_FUSE=1` | Inklingのprefill位置バイアス／マスク融合を有効化。起動には任意ですが、測定構成を再現するため1を指定します。 |
+| `GGML_HIP_IQ4_GATE4=1` | IQ4_NLのgate/upを4ウェーブで処理する任意設定。**今回のUD-Q4_K_M測定では無効**で、測定時の環境を示すため残しています。 |
+| `GGML_HIP_DISABLE_SCALE_ADD_FUSION=1` | SCALE＋ADD融合を無効にして別演算で処理。DFlash 2の起動自体には必須ではありませんが、公開測定の演算構成を再現するため1を維持します。 |
+
+採点測定の通常／DFlash 2の計4本のログで、`IQ4_NL gate/up: using 4 waves`の使用マーカーは0件、prefill融合の使用マーカーは4本とも確認しました。実装も`GGML_TYPE_IQ4_NL`に限定されており、UD-Q4_K_Mで今回の速度を生んだ設定ではありません。[gate4の適用条件](https://github.com/kanten2/llama.cpp-inkling-rdna3/blob/v0.2.2/ggml/src/ggml-cuda/mmvq.cu#L1366-L1382)
+
+### PowerShellの設定持ち越しと接続先
+
+`$env:`の設定は現在のPowerShellと子プロセスに引き継がれます。同じウィンドウで`chat.cmd`を起動すると引き継ぎますが、ランチャーはgate4とdisable-scale-addを1に再設定し、`INKLING_PP_FUSE`は未設定時だけ1にします。たとえば既存の`INKLING_PP_FUSE=0`は持ち越されます。スタートメニューから独立した新しいPowerShellを開けば、ランチャーの標準設定に戻ります。変更済みのPowerShell内で単に`pwsh`を起動すると設定を継承するため、別扱いです。このコマンドはユーザー／システム環境変数へ永続保存しません。
+
+サーバーの待ち受け開始が表示されたら、ブラウザーで**[http://127.0.0.1:8080](http://127.0.0.1:8080)**を開いてください。接続はこのPC内だけです。`--port`を変更した場合はURLも同じポートに変更します。`chat.cmd`の場合はブラウザーが自動で開きます。
+
+### 内容による速度差
+
+DFlash 2の効果は、対象モデルがドラフトの提案トークンをどれだけ採択するかによって変わります。**会話文ではコードより効果が小さくなる場合があります。** 公開値はコード・構造化した日本語課題での測定で、会話文を含むすべての入力で約3.2倍になることは保証していません。
+
+
 
 ### 測定条件
 
@@ -125,4 +155,5 @@ Unsloth Mainline_Support UD-Q4_K_Mのtg768は、ループ層のスケール修�
 ## 本家llama.cppの資料
 
 このフォークのベースはllama.cpp b12606です。本家のツール・開発手順、貢献案内、依存ライブラリの情報は以下から参照できます。[本家の文書一覧](https://github.com/ggml-org/llama.cpp/blob/b12606/README.md#documentation) · [本家への貢献](https://github.com/ggml-org/llama.cpp/blob/b12606/CONTRIBUTING.md) · [謝辞](https://github.com/ggml-org/llama.cpp/blob/b12606/README.md#acknowledgements) · [ライセンス](LICENSE)
+
 
