@@ -10,6 +10,8 @@ Run Inkling 2 Mini locally with a bundled ROCm runtime. Normal decode remains th
 
 ![Inkling 2 Mini v0.2.3 on RX 7900 XTX and Windows 11. Compared with v0.2.2, DFlash 2 decode throughput was 5.67% higher, and prefill throughput at 16,384 input tokens was 10.71% higher with DFlash 2 off.](benchmarks/inkling-rocm/v0.2.3/inkling-rdna3-v0.2.3-en.png)
 
+**DFlash 2 decode rose from 167.99 to 177.54 tok/s**. With DFlash 2 off, **16,384-token prefill rose from 1,400.0 to 1,549.5 tok/s**. Speeds are medians across server launches. Gains are medians of paired speed ratios.
+
 In paired tests with UD-Q4_K_M, both versions passed 288/288 scored Python and Japanese generations with DFlash 2 enabled, with identical token IDs in all 288 pairs. The optimized paths can produce different outputs from v0.2.2 under other conditions. [Measurement details, output samples and download](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.3)
 
 ## v0.2.2: DFlash 2 (optional)

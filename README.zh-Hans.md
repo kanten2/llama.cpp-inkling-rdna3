@@ -8,6 +8,8 @@
 
 ![在 RX 7900 XTX 和 Windows 11 上，相比 v0.2.2，DFlash 2 解码吞吐量提高 5.67%。关闭 DFlash 2 时，16,384 token 输入的处理吞吐量提高 10.71%。](benchmarks/inkling-rocm/v0.2.3/inkling-rdna3-v0.2.3-en.png)
 
+**DFlash 2 解码速度从 167.99 提升到 177.54 tok/s**。关闭 DFlash 2 时，**16,384 token 输入的处理速度从 1,400.0 提升到 1,549.5 tok/s**。速度为服务器各次启动的中位数，提升幅度为配对速度比的中位数。
+
 使用 UD-Q4_K_M 进行配对测试，两版在开启 DFlash 2 后均通过全部 288 次 Python 和日语生成测试，288 组 token ID 全部一致。在其他条件下，优化后的路径可能产生与 v0.2.2 不同的输出。[测试条件、输出示例与下载](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.3)
 
 ## v0.2.2：DFlash 2（可选）

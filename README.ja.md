@@ -10,6 +10,8 @@ ROCmランタイム同梱のZIPでInkling 2 Miniをローカル実行できま�
 
 ![RX 7900 XTXとWindows 11でのv0.2.2比。DFlash 2の生成速度は5.67%、DFlash 2オフでの16,384トークン入力処理速度は10.71%向上。](benchmarks/inkling-rocm/v0.2.3/inkling-rdna3-v0.2.3-ja.png)
 
+**DFlash 2の生成速度は167.99 → 177.54 tok/s**、DFlash 2オフでの**16,384トークンの入力処理は1,400.0 → 1,549.5 tok/s**でした。速度はサーバー起動単位で集計した中央値、向上率は同じブロックでの速度比の中央値です。
+
 UD-Q4_K_Mでの対応測定では、DFlash 2によるPython・日本語の採点付き生成は両版とも288/288合格し、生成IDは全288組で一致しました。最適化経路では、条件によってv0.2.2と出力が一部異なる場合があります。[測定条件、出力サンプル、ダウンロード](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.3)
 
 ## v0.2.2：DFlash 2（選択式）
