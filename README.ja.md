@@ -2,13 +2,19 @@
 
 [English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
 
-**[Windows正式版 v0.2.2をダウンロード](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2)** · Windows x64 · Radeon RX 7900 XTX
+**[Windows正式版 v0.2.3をダウンロード](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.3)** · Windows x64 · Radeon RX 7900 XTX
 
-ROCmランタイム同梱のZIPでInkling 2 Miniをローカル実行できます。既定は通常デコードです。v0.2.2では、検証済みのWindows構成でDFlash 2を選択できます。
+ROCmランタイム同梱のZIPでInkling 2 Miniをローカル実行できます。既定は通常デコードで、DFlash 2は選択式です。
 
-![Inkling 2 Mini v0.2.2：合格した生成の速度中央値は通常50.97、DFlash 2 164.76 tok/s。RX 7900 XTX・Windows 11、両方式24/24合格。](benchmarks/inkling-rocm/v0.2.2/decode-ja.png)
+## v0.2.3の性能
+
+![RX 7900 XTXとWindows 11でのv0.2.2比。DFlash 2の生成速度は5.67%、DFlash 2オフでの16,384トークン入力処理速度は10.71%向上。](benchmarks/inkling-rocm/v0.2.3/inkling-rdna3-v0.2.3-ja.png)
+
+UD-Q4_K_Mでの対応測定では、DFlash 2によるPython・日本語の採点付き生成は両版とも288/288合格し、生成IDは全288組で一致しました。最適化経路では、条件によってv0.2.2と出力が一部異なる場合があります。[測定条件、出力サンプル、ダウンロード](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.3)
 
 ## v0.2.2：DFlash 2（選択式）
+
+![Inkling 2 Mini v0.2.2：合格した生成の速度中央値は通常50.97、DFlash 2 164.76 tok/s。RX 7900 XTX・Windows 11、両方式24/24合格。](benchmarks/inkling-rocm/v0.2.2/decode-ja.png)
 
 採点課題でのデコード速度が、DFlash 2により**約3.2倍**になりました（合格した生成の中央値：**50.97 → 164.76 tok/s**。両方式の中央値の比）。既定は通常デコードのままです。
 

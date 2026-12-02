@@ -2,6 +2,14 @@
 
 [English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
 
+**[下載 Windows 版 v0.2.3](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.3)** · Windows x64 · Radeon RX 7900 XTX
+
+## v0.2.3 效能
+
+![在 RX 7900 XTX 和 Windows 11 上，相較於 v0.2.2，DFlash 2 解碼吞吐量提高 5.67%。關閉 DFlash 2 時，16,384 token 輸入的處理吞吐量提高 10.71%。](benchmarks/inkling-rocm/v0.2.3/inkling-rdna3-v0.2.3-en.png)
+
+使用 UD-Q4_K_M 進行配對測試，兩版在開啟 DFlash 2 後均通過全部 288 次 Python 和日語生成測試，288 組 token ID 全部一致。在其他條件下，最佳化後的路徑可能產生與 v0.2.2 不同的輸出。[測試條件、輸出範例與下載](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.3)
+
 ## v0.2.2：DFlash 2（可選）
 
 [下載Windows ZIP](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2)。預設仍為一般解碼；無須從原始碼建置。解壓後停止已執行的伺服器，從ZIP目錄執行以下PowerShell命令（替換模型路徑）。停用時，停止伺服器，改用`--spec-type none`並移除所有`--spec-draft-*`參數後重新啟動。

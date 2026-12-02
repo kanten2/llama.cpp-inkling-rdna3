@@ -2,13 +2,19 @@
 
 [English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md)
 
-**[Download v0.2.2 for Windows](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2)** · Windows x64 · Radeon RX 7900 XTX
+**[Download v0.2.3 for Windows](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.3)** · Windows x64 · Radeon RX 7900 XTX
 
-Run Inkling 2 Mini locally with a bundled ROCm runtime. Normal decode remains the default; v0.2.2 adds optional DFlash 2 to the validated Windows package.
+Run Inkling 2 Mini locally with a bundled ROCm runtime. Normal decode remains the default, and DFlash 2 is optional.
 
-![Inkling 2 Mini v0.2.2: passing-generation medians, normal decode 50.97 and DFlash 2 164.76 tok/s; 24/24 passed per mode on RX 7900 XTX / Windows 11.](benchmarks/inkling-rocm/v0.2.2/decode-en.png)
+## v0.2.3 performance
+
+![Inkling 2 Mini v0.2.3 on RX 7900 XTX and Windows 11. Compared with v0.2.2, DFlash 2 decode throughput was 5.67% higher, and prefill throughput at 16,384 input tokens was 10.71% higher with DFlash 2 off.](benchmarks/inkling-rocm/v0.2.3/inkling-rdna3-v0.2.3-en.png)
+
+In paired tests with UD-Q4_K_M, both versions passed 288/288 scored Python and Japanese generations with DFlash 2 enabled, with identical token IDs in all 288 pairs. The optimized paths can produce different outputs from v0.2.2 under other conditions. [Measurement details, output samples and download](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.3)
 
 ## v0.2.2: DFlash 2 (optional)
+
+![Inkling 2 Mini v0.2.2: passing-generation medians, normal decode 50.97 and DFlash 2 164.76 tok/s; 24/24 passed per mode on RX 7900 XTX / Windows 11.](benchmarks/inkling-rocm/v0.2.2/decode-en.png)
 
 On the scored tasks below, DFlash 2 delivered **about 3.2 times the decode throughput** (median of passing generations: **50.97 → 164.76 tok/s**, ratio of the two mode medians). Normal decode remains the default.
 
