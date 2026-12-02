@@ -18,7 +18,9 @@ cmake -S $src -B $BuildDir -G Ninja -DCMAKE_BUILD_TYPE=Release `
     "-DCMAKE_PREFIX_PATH=$dev" "-DCMAKE_C_FLAGS=$map -Wno-error=incompatible-pointer-types" `
     "-DCMAKE_CXX_FLAGS=$map" -DBUILD_SHARED_LIBS=ON -DGGML_HIP=ON -DGGML_HIP_GRAPHS=ON `
     -DGGML_HIP_NO_VMM=ON -DGGML_BACKEND_DL=ON -DGGML_NATIVE=OFF -DAMDGPU_TARGETS=gfx1100 `
+    "-DCMAKE_HIP_COMPILER=$llvm/clang++.exe" "-DCMAKE_HIP_COMPILER_ROCM_ROOT=$dev" `
+    -DCMAKE_HIP_ARCHITECTURES=gfx1100 -DGGML_HIP_INKLING_V023=ON `
     -DLLAMA_BUILD_UI=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
-cmake --build $BuildDir --target llama ggml-hip --parallel $Jobs
+cmake --build $BuildDir --target llama ggml-hip llama-server-impl --parallel $Jobs
 exit $LASTEXITCODE

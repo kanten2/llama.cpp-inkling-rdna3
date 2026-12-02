@@ -1,0 +1,40 @@
+NVFP4_1 {
+    global: nvfp4_abi_version; nvfp4_gate_up8_sf4_fp16; nvfp4_down8_sf4_fp16;
+    local: *;
+};
+NVFP4_1_1 {
+    global: nvfp4_expert_gemv; nvfp4_gate_up; nvfp4_weighted_down;
+} NVFP4_1;
+NVFP4_1_2 {
+    global: rdna_gguf_gemv;
+} NVFP4_1_1;
+NVFP4_1_3 {
+    global: rdna_gguf_gemv_q8_1; rdna_mxfp4_expert_gemv;
+} NVFP4_1_2;
+NVFP4_1_4 {
+    global: nvfp4_grouped_down_workspace_size; nvfp4_grouped_down_gguf_fp32;
+} NVFP4_1_3;
+NVFP4_1_5 {
+    global: nvfp4_grouped_down_q8_1_workspace_size; nvfp4_grouped_down_gguf_q8_1;
+} NVFP4_1_4;
+NVFP4_1_6 {
+    global: rdna_grouped_gate_up_workspace_size; rdna_grouped_gate_up_q8_1;
+} NVFP4_1_5;
+NVFP4_1_7 {
+    global: rdna_nvfp4_small_gemm_fp16; rdna_nvfp4_grouped_gemm_workspace_size; rdna_nvfp4_grouped_gemm_fp16;
+} NVFP4_1_6;
+NVFP4_1_8 {
+    global: rdna_nvfp4_grouped_gemm_auto_fp16;
+} NVFP4_1_7;
+NVFP4_1_9 {
+    global: rdna_grouped_gate_up_workspace_size_for_tokens;
+} NVFP4_1_8;
+NVFP4_1_10 {
+    global: rdna_mxfp4_grouped_gemm_workspace_size; rdna_mxfp4_grouped_gemm_fp16;
+} NVFP4_1_9;
+NVFP4_1_11 {
+    global: nvfp4_grouped_down_q8_1_workspace_size_for_tokens;
+} NVFP4_1_10;
+NVFP4_1_12 {
+    global: rdna_nvfp4_routed_split_k_workspace_size; rdna_nvfp4_routed_split_k_fp16;
+} NVFP4_1_11;

@@ -142,3 +142,14 @@ if (GGML_HIP_RCCL)
 endif()
 
 target_link_libraries(ggml-hip PRIVATE ggml-base hip::host roc::rocblas roc::hipblas)
+
+option(GGML_HIP_INKLING_V023 "Enable the Windows gfx1100 Inkling NVFP4 paths" OFF)
+if (GGML_HIP_INKLING_V023)
+    if (NOT WIN32 OR NOT AMDGPU_TARGETS STREQUAL "gfx1100")
+        message(FATAL_ERROR "GGML_HIP_INKLING_V023 requires Windows and AMDGPU_TARGETS=gfx1100")
+    endif()
+    # Keep the library's HIP compilation independent from the backend's legacy hipcc mode.
+    add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../../vendor/rdna-nvfp4-gemv" nvfp4-gemv)
+    target_compile_definitions(ggml-hip PRIVATE GGML_HIP_INKLING_V023)
+    target_link_libraries(ggml-hip PRIVATE nvfp4_hip)
+endif()

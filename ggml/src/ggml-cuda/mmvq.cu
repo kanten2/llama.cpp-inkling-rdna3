@@ -1629,6 +1629,9 @@ static void mul_mat_vec_q_switch_type(
     }
 }
 
+#ifdef GGML_HIP_INKLING_V023
+#include "inkling-v023-nvfp4.cuh"
+#endif
 void ggml_cuda_mul_mat_vec_q(
         ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
         const ggml_cuda_mm_fusion_args_host * fusion) {
@@ -1765,6 +1768,10 @@ void ggml_cuda_mul_mat_vec_q(
     const int64_t stride_channel_y   = ids ? s11  : s12;
 
     const int64_t ids_stride = ids ? ids->nb[1] / ggml_type_size(ids->type) : 0;
+
+#ifdef GGML_HIP_INKLING_V023
+    if (rdna_v023::down(ctx, src0, src1, ids, dst, fusion, src1_q8_1.get(), s11)) return;
+#endif
 
     mul_mat_vec_q_switch_type(
         src0->data, src0->type, src1_q8_1.get(), ids_d, fusion_local, dst_d, ne00,

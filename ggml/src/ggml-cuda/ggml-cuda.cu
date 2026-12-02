@@ -5854,6 +5854,10 @@ static bool inkling_try_fuse_prefill_bias(ggml_backend_cuda_context * ctx, ggml_
 
 #endif
 
+#ifdef GGML_HIP_INKLING_V023
+#define INKLING_V023_GRAPH
+#include "inkling-v023-nvfp4.cuh"
+#endif
 static void ggml_cuda_graph_evaluate_and_capture(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, const bool use_cuda_graph, const bool cuda_graph_update_required, const void * graph_key) {
     bool graph_evaluated_or_captured = false;
 
@@ -6039,6 +6043,9 @@ static void ggml_cuda_graph_evaluate_and_capture(ggml_backend_cuda_context * cud
                 if (!is_concurrent_event_active && inkling_try_fuse_prefill_bias(cuda_ctx, cgraph, i)) {
                     continue;
                 }
+#endif
+#ifdef GGML_HIP_INKLING_V023
+                if (!is_concurrent_event_active && rdna_v023::gate(*cuda_ctx, cgraph, i)) continue;
 #endif
                 int nodes_to_skip = ggml_cuda_try_fuse(cuda_ctx, cgraph, i);
 

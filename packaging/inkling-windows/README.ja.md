@@ -1,6 +1,49 @@
 # Windows・RX 7900 XTX で使う Inkling 2 Mini
 
-**[Download v0.2.2 / v0.2.2 ダウンロード](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2)** · Windows gfx1100
+**[Download v0.2.3 / v0.2.3 ダウンロード](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.3)** · Windows gfx1100
+
+## v0.2.3：DFlash 2の検証とprefillのMoE投影を高速化
+
+測定環境：**AMD Radeon RX 7900 XTX、Windows 11、通常クロック**。Inkling-2-Mini-UD-Q4_K_M、Q8_0のDFlash 2ドラフト（最大幅7）。Batch 1、greedy、F16 KV、Flash Attention有効、batch／ubatch 512、**出力上限512トークン**、プロンプトキャッシュなし。比較は、SHA-256を照合した公開済みv0.2.2 ZIPとv0.2.3を同じ回に実行順を入れ替えて測りました。
+
+変更内容（rdna-nvfp4-gemv v1.12.0、`nvfp4_hip.dll` として同梱）：
+
+- **Grouped Down**：DFlash 2の検証（幅2〜8）でのNVFP4 Expert Down投影。v0.2.2と計算結果がビット一致します。
+- **Grouped Gate＋Up**：DFlash 2の検証（幅8）でのNVFP4 Expert Gate＋Up投影。Expertスケールと活性化（SiTU）を融合。
+- **FP16 Routed Split-K**：512トークン単位のprefillでのNVFP4 Expert Gate＋UpとDown（FP16入力、FP32累積、4 wave）。
+
+結果（速度は合格した生成のみで集計し、出力上限での打ち切りは別に数えます）：
+
+| 測定 | 条件 | 合格率 | v0.2.2比 |
+|---|---|---:|---:|
+| DFlash 2のデコード | Python・日本語の採点12課題（実入力469〜506／4,059〜4,094トークン）、コンテキスト5,120、24回の対応起動 | 各288/288、打ち切り0 | **+5.67%**（中央値、95%信頼区間 +5.36〜+6.13%） |
+| 通常デコード時のprefill | 検索課題、コンテキスト17,408、3対応ブロック | 全件合格 | **1,024入力 +14.46%、4,096 +12.24%、16,384 +10.71%** |
+| DFlash 2有効時のprefill | 検索課題、コンテキスト5,120、6回の対応起動 | 各24/24、打ち切り0 | **1,024入力 +14.80%**（95%信頼区間 +14.16〜+15.29%）、**4,096 +12.93%**（+12.61〜+13.15%） |
+
+DFlash 2のデコード速度（起動ごとの中央値）は、v0.2.2が164.6〜169.2 tok/s、v0.2.3が174.5〜178.8 tok/sでした。この課題での値であり、一般的な速度向上の保証ではありません。
+
+**Grouped Gate＋UpまたはFP16 Routed Split-Kを有効にすると、v0.2.2と出力が一部異なる場合があります。** 8,192／16,384トークンの検索では、各長さ4件中3件で生成IDが一致し、残る1件もJSONの空白だけが異なり、答えは両方とも正解でした。コンテキスト5,120でのDFlash 2のprefill測定では24組中18組が一致し、残る6組（日本語1,024入力の課題）も同じくJSONの空白だけの違いでした。DFlash 2のデコード比較では、採点12課題の288組すべてで生成IDが一致しました。採点課題は両版とも全件合格です。
+
+v0.2.2と同じ計算に戻すには、サーバーを停止し、同じPowerShellで次の3つの環境変数をすべて `0` にしてから再起動します。個別の経路を無効にする場合は、対応する環境変数だけを `0` にします。新しいPowerShellでは新しい経路が有効です。
+
+```powershell
+$env:INKLING_GROUPED_DOWN = '0'      # DFlash 2の検証、Down
+$env:INKLING_GROUPED_GATE_UP = '0'   # DFlash 2の検証、Gate＋Up
+$env:INKLING_PREFILL_SPLIT_K = '0'   # 512トークン単位のprefill、Gate＋UpとDown
+```
+
+`chat.cmd` の既定は通常デコードのままです。DFlash 2は引き続き選択式です。
+
+### 既知の問題：24 GBでDFlash 2を大きいコンテキストで使う場合
+
+DFlash 2を有効にし、ドラフトのbatchが既定のまま `-c` を大きくすると、VRAMが不足することがあります。このときWindowsがエラーを出さずにメモリの一部をシステムメモリへ移し、prefillが約7倍遅くなります。測定したPC（他のアプリが約2.3 GBのVRAMを使用）では、`-c 13312` は正常、`-c 14336` 以上で遅くなりました。境目はGPUを使う他のアプリによって変わります。v0.2.2でも同じです。通常デコードは `-c 17408` まで影響を受けませんでした。
+
+| v0.2.2、DFlash 2、4,096入力のprefill | `-c` 5,120〜13,312 | `-c` 14,336〜17,408 |
+|---|---:|---:|
+| prefill時間 | 2.74〜2.79秒 | 18.9〜19.3秒 |
+| システムメモリへ移ったサーバーのメモリ | 約0.2 GB | 1.8〜2.1 GB |
+
+回避方法：`--spec-draft-n-ubatch 64` を追加します。ドラフトの計算バッファが813 MiBから102 MiBに減ります。`-c 17408` では、付けない場合に比べてprefillが6.58倍、デコードが1.15倍速くなり（対応比）、16/16件で同じ生成IDを出力しました。v0.2.2・v0.2.3とも、採点12課題と8,192／16,384トークンの検索8件に合格しています。`-c 5120` ではDFlash 2のprefillが約1〜1.5%遅くなります。原因はエンジンのメモリ見積もりがドラフトを数えないことで、v0.2.3では修正していません。
 
 ## v0.2.2：選択式DFlash 2と採点付き生成の確認
 
@@ -41,7 +84,7 @@ $env:INKLING_ATTN_WMMA = '1'
 
 ## ZIPでチャットと速度測定を始める
 
-1. [Windows 正式版 v0.2.2](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2)の `inkling-rdna3-windows-gfx1100.zip` をダウンロードし、エクスプローラーで「すべて展開」を選びます。
+1. [Windows 正式版 v0.2.3](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.3)の `inkling-rdna3-windows-gfx1100.zip` をダウンロードし、エクスプローラーで「すべて展開」を選びます。
 2. [ggml-org IQ4_NL](https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF) または [Unsloth Mainline_Support UD-Q4_K_M](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/tree/main/Mainline_Support) のテキストモデルを用意します。Unsloth版は `Mainline_Support` 内のファイルを選び、拡張子を `.gguf_file` から `.gguf` に変更してください。モデルは元のフォルダに置いたまま使えます。
 3. GGUFを **chat.cmd** にドラッグすると、読み込み後に既定のブラウザーでローカルチャットが開きます。コンテキスト長は4,096トークンです。使用中はコンソールを開いたままにし、終了するときはそこで Ctrl+C を押します。
 4. 速度を測るときはチャットなどGPUを使う推論を終了し、同じGGUFを **bench.cmd** にドラッグします。GPU名と **tg768の生成速度（tok/s）** が表示されます。ウォームアップ後、コンテキスト深度0から768トークンを1回計測します。モデルの読み込み時間は計測外です。自動実行では `INKLING_NO_PAUSE=1` でキー入力待ちを省けます。
@@ -83,7 +126,7 @@ python packaging/inkling-windows/make_zip.py --official $official --build-bin "$
 Get-FileHash "$work/inkling-rdna3-windows-gfx1100.zip" -Algorithm SHA256
 ```
 
-`build.ps1` はAMD Clangで `llama.dll` と `ggml-hip.dll` をReleaseビルドします。対象はgfx1100、HIP Graphは有効です。`make_zip.py` は公式b12606のWeb UI内蔵サーバー、ベンチマーク、ROCm 10.0のBLASライブラリとカーネルをまとめ、ライセンス文書を取得します。生成したZIPにモデルは含まれません。
+`build.ps1` はこのチェックアウトから `llama.dll`、`ggml-hip.dll`、`llama-server-impl.dll`、MITライセンスの `nvfp4_hip.dll` をAMD Clangでgfx1100向けにビルドします。`make_zip.py` は公式b12606のサーバー起動用実行ファイル、ベンチマーク、ROCm 10.0のBLASライブラリとカーネルを組み合わせます。公開ZIPには品質ゲートで検証したランタイムを収録しています。ローカルで作成したDLLやZIPのハッシュには差が出る場合があります。モデルは別途用意してください。
 
 ## ソースビルドでDFlash 2を試す
 
@@ -101,6 +144,8 @@ $env:GGML_HIP_DISABLE_SCALE_ADD_FUSION = '1'
     --device ROCm0 -ngl 99 -c 5120 -b 512 -ub 512 -np 1 -ctk f16 -ctv f16 -fa on `
     --no-warmup --host 127.0.0.1 --offline
 ```
+
+24 GBのGPUでDFlash 2を使い、コンテキストを約13,000トークンより大きくする場合は、`--spec-draft-n-ubatch 64` を追加してください。付けないと、エラーを出さずにVRAMが不足し、prefillが約7倍遅くなることがあります（リリースノートを参照）。付けると、`-c 5120` でのDFlash 2のprefillが約1〜1.5%遅くなります。
 
 DFlash 2を有効にすると、計算順序の違いにより、通常デコードと出力が一部異なる場合があります。
 完全に同じ出力が必要な場合はDFlash 2を無効にしてください。

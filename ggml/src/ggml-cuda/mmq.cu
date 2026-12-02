@@ -161,9 +161,17 @@ static int ggml_cuda_mmq_get_J_best(
     return J_best;
 }
 
+#ifdef GGML_HIP_INKLING_V023
+#include "convert.cuh"
+#define INKLING_V023_MMQ
+#include "inkling-v023-nvfp4.cuh"
+#endif
 void ggml_cuda_mul_mat_q(
         ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
         const ggml_cuda_mm_fusion_args_host * fusion) {
+#ifdef GGML_HIP_INKLING_V023
+    if (rdna_v023::prefill(ctx, src0, src1, ids, dst, fusion)) return;
+#endif
     GGML_ASSERT(        src1->type == GGML_TYPE_F32);
     GGML_ASSERT(        dst->type  == GGML_TYPE_F32);
     GGML_ASSERT(!ids || ids->type  == GGML_TYPE_I32); // Optional, used for batched GGML_MUL_MAT_ID.

@@ -822,6 +822,13 @@ int llama_server(int argc, char ** argv) {
 
     SRV_INF("%s", "initializing ...\n");
 
+#ifdef GGML_HIP_INKLING_V023
+    const auto & spec_types = params.speculative.types;
+    const bool dflash2 = std::find(spec_types.begin(), spec_types.end(),
+                                  COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH2) != spec_types.end();
+    _putenv_s("INKLING_V023_DFLASH2_ACTIVE", dflash2 && params.speculative.has_dft() ? "1" : "");
+#endif
+
     llama_backend_init();
     llama_numa_init(params.numa);
 

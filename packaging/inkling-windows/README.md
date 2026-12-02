@@ -1,6 +1,49 @@
 # Inkling 2 Mini for Windows and RX 7900 XTX
 
-**[Download v0.2.2 / v0.2.2 ダウンロード](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.2)** · Windows gfx1100
+**[Download v0.2.3 / v0.2.3 ダウンロード](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.3)** · Windows gfx1100
+
+## v0.2.3: faster MoE projections for DFlash 2 verification and prefill
+
+Tested on **AMD Radeon RX 7900 XTX, Windows 11, normal clocks**, with Inkling-2-Mini-UD-Q4_K_M and the Q8_0 DFlash 2 draft (draft maximum 7). Batch 1, greedy decoding, F16 KV, Flash Attention on, batch/ubatch 512, **512-token output limit**, prompt cache off. Every comparison ran the published v0.2.2 ZIP (SHA-256 checked) and v0.2.3 in the same session, alternating their order.
+
+What changed (from rdna-nvfp4-gemv v1.12.0, bundled as `nvfp4_hip.dll`):
+
+- **Grouped Down**: NVFP4 expert Down projection for DFlash 2 verification widths 2–8. Bit-identical to the v0.2.2 path.
+- **Grouped Gate+Up**: NVFP4 expert Gate+Up projection for DFlash 2 verification width 8, with the expert scale and SiTU fused.
+- **FP16 Routed Split-K**: NVFP4 expert Gate+Up and Down for 512-token prefill ubatches (FP16 inputs, FP32 accumulation, 4 waves).
+
+Results (only passing generations are timed; length-limited outputs are counted separately):
+
+| Measurement | Condition | Pass rate | v0.2.3 vs v0.2.2 |
+|---|---|---:|---:|
+| DFlash 2 decode | 12 scored Python/Japanese tasks (inputs 469–506 / 4,059–4,094 tokens), context 5,120, 24 paired server launches | 288/288 each, 0 truncated | **+5.67%** median (95% CI +5.36 to +6.13%) |
+| Normal-decode prefill | retrieval prompts, context 17,408, 3 paired blocks | all passed | **1,024 tokens +14.46%, 4,096 +12.24%, 16,384 +10.71%** |
+| DFlash 2 prefill | retrieval prompts, context 5,120, 6 paired server launches | 24/24 each, 0 truncated | **1,024 tokens +14.80%** (95% CI +14.16 to +15.29%), **4,096 +12.93%** (+12.61 to +13.15%) |
+
+DFlash 2 decode medians per launch were 164.6–169.2 tok/s for v0.2.2 and 174.5–178.8 tok/s for v0.2.3 on these tasks. These are throughput figures for these scored tasks, not a general speed guarantee.
+
+**With Grouped Gate+Up or FP16 Routed Split-K enabled, output can differ in part from v0.2.2.** In the 8,192/16,384-token retrieval checks, 3 of 4 outputs per length had identical token IDs; the remaining one differed only in JSON whitespace and both answers were correct. In the DFlash 2 prefill check at context 5,120, 18 of 24 paired outputs were identical; the other 6 (one Japanese 1,024-token prompt) differed in the same way. In the DFlash 2 decode comparison, all 288 paired outputs of the 12 scored tasks had identical token IDs. All scored tasks passed in both versions.
+
+To return to the v0.2.2 computation, stop the server, set all three switches to `0` in the same PowerShell, and start it again. A fresh shell uses the new paths.
+
+```powershell
+$env:INKLING_GROUPED_DOWN = '0'      # DFlash 2 verification, Down
+$env:INKLING_GROUPED_GATE_UP = '0'   # DFlash 2 verification, Gate+Up
+$env:INKLING_PREFILL_SPLIT_K = '0'   # 512-token prefill, Gate+Up and Down
+```
+
+`chat.cmd` still uses normal decode by default; DFlash 2 stays opt-in.
+
+### Known issue: DFlash 2 with a large context on 24 GB
+
+With DFlash 2 enabled and the default draft batch, a large `-c` can exceed VRAM. Windows then moves part of the memory to system RAM without an error, and prefill becomes about 7× slower. On the test PC (other applications using about 2.3 GB of VRAM), `-c 13312` was normal and `-c 14336` or larger was slow; the boundary depends on what else uses the GPU. v0.2.2 behaves the same way. Normal decode was not affected up to `-c 17408`.
+
+| v0.2.2, DFlash 2, 4,096-token prefill | `-c` 5,120–13,312 | `-c` 14,336–17,408 |
+|---|---:|---:|
+| Prefill time | 2.74–2.79 s | 18.9–19.3 s |
+| Server memory moved to system RAM | about 0.2 GB | 1.8–2.1 GB |
+
+Workaround: add `--spec-draft-n-ubatch 64`. It reduces the draft compute buffer from 813 MiB to 102 MiB. At `-c 17408` this restored prefill (6.58× faster than without it in paired runs) and decode (1.15×), generated the same token IDs on 16/16 prompts, and passed the 12 scored tasks plus 8/8 retrieval prompts of 8,192 and 16,384 tokens in both v0.2.2 and v0.2.3. At `-c 5120` it costs about 1–1.5% of DFlash 2 prefill speed. The engine's memory fit does not count the draft model; this is the cause and is not fixed in v0.2.3.
 
 ## v0.2.2: optional DFlash 2, scored generation check
 
@@ -39,7 +82,7 @@ $env:INKLING_ATTN_WMMA = '1'
 
 ## Use the ZIP
 
-1. Download `inkling-rdna3-windows-gfx1100.zip` from the [v0.2.1 Windows release](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.1). In Explorer, choose **Extract All** and open the extracted folder.
+1. Download `inkling-rdna3-windows-gfx1100.zip` from the [v0.2.3 Windows release](https://github.com/kanten2/llama.cpp-inkling-rdna3/releases/tag/v0.2.3). In Explorer, choose **Extract All** and open the extracted folder.
 2. Use your own text model: [ggml-org IQ4_NL](https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF) or [Unsloth Mainline_Support UD-Q4_K_M](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/tree/main/Mainline_Support). For the latter, rename the downloaded `.gguf_file` to `.gguf`. The model can stay in its own directory.
 3. Drop the model onto **chat.cmd**. After loading, the launcher opens the chat in your default browser at the loopback address printed in the console. Leave the console open while chatting. Press Ctrl+C in it to stop the server and free VRAM. This is a text chat with a 4,096-token context.
 4. To measure generation speed, close other GPU inference sessions and drop the same file onto **bench.cmd**. It prints the selected GPU and **tg768 in tok/s**, then waits for a keypress. Each invocation runs llama-bench's warm-up and one timed 768-token generation at depth zero. Model loading is outside the reported rate. For automation, set `INKLING_NO_PAUSE=1`.
@@ -80,7 +123,7 @@ python packaging/inkling-windows/make_zip.py --official $official --build-bin "$
 Get-FileHash "$work/inkling-rdna3-windows-gfx1100.zip" -Algorithm SHA256
 ```
 
-The build compiles `llama.dll` and `ggml-hip.dll` from this source with AMD Clang, target gfx1100, Release and HIP Graphs. The packager combines them with the b12606 server (including its web UI), benchmark executables and the ROCm 10.0 gfx1100 BLAS libraries and kernel data. It fetches two pinned upstream license texts while assembling the ZIP. Model files are supplied separately.
+The build compiles `llama.dll`, `ggml-hip.dll`, `llama-server-impl.dll`, and the MIT-licensed `nvfp4_hip.dll` from this checkout with AMD Clang for gfx1100. The packager uses the b12606 server launcher and benchmark executables and the ROCm 10.0 gfx1100 BLAS libraries and kernel data. The released ZIP keeps the runtimes used in the quality gate. Locally built DLLs and ZIPs can have different hashes. Model files are supplied separately.
 
 ## Optional DFlash 2
 
@@ -101,6 +144,8 @@ $env:GGML_HIP_DISABLE_SCALE_ADD_FUSION = '1'
     --device ROCm0 -ngl 99 -c 5120 -b 512 -ub 512 -np 1 -ctk f16 -ctv f16 -fa on `
     --no-warmup --host 127.0.0.1 --offline
 ```
+
+For a context larger than about 13,000 tokens with DFlash 2 on a 24 GB GPU, add `--spec-draft-n-ubatch 64`. Without it, the server can run out of VRAM without an error and prefill becomes about 7× slower (see the release notes). With it, DFlash 2 prefill at `-c 5120` is about 1–1.5% slower.
 
 To disable it, stop the server and restart with `--spec-type none`, removing all `--spec-draft-*` arguments. From the same `runtime/bin` directory:
 

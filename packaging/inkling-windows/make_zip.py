@@ -10,7 +10,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 NAME = "inkling-rdna3-windows-gfx1100"
 OFFICIAL = (
-    "llama-server.exe", "llama-server-impl.dll", "llama-bench.exe", "llama-bench-impl.dll",
+    "llama-server.exe", "llama-bench.exe", "llama-bench-impl.dll",
     "llama-common.dll", "mtmd.dll", "ggml.dll", "ggml-base.dll", "libomp.dll",
     "amdhip64_7.dll", "amd_comgr.dll", "rocm_kpack.dll",
 )
@@ -34,7 +34,7 @@ def package(args):
         guide = f"README.{language}.md"
         files[guide] = HERE/guide
     for folder in (ROOT/"vendor").rglob("LICENSE*"):
-        if folder.is_file():
+        if folder.is_file() and folder != ROOT/"vendor/rdna-nvfp4-gemv/LICENSE":
             files["licenses/vendor/"+folder.relative_to(ROOT/"vendor").as_posix()] = folder
     for name in OFFICIAL:
         files["runtime/bin/"+name] = args.official/name
@@ -43,7 +43,8 @@ def package(args):
         raise ValueError("Missing official CPU backends")
     for path in cpus:
         files["runtime/bin/"+path.name] = path
-    for name in ("ggml-hip.dll", "llama.dll"):
+    files["licenses/rdna-nvfp4-gemv.txt"] = ROOT/"vendor/rdna-nvfp4-gemv/LICENSE"
+    for name in ("ggml-hip.dll", "llama.dll", "llama-server-impl.dll", "nvfp4_hip.dll"):
         files["runtime/bin/"+name] = args.build_bin/name
     libs = args.sdk/"_rocm_sdk_libraries"
     for name in BLAS:
